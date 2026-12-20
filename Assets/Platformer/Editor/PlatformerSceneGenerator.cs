@@ -30,11 +30,30 @@ internal static class PlatformerSceneGenerator
     [MenuItem(CreateScenesMenuPath)]
     private static void CreateScenesFromMenu()
     {
+        if (HasUntitledScene())
+        {
+            EditorUtility.DisplayDialog(
+                "Escena sin guardar",
+                "Unity tiene una escena sin guardar. Guárdala o ciérrala y vuelve a ejecutar este comando para generar el juego.",
+                "Aceptar");
+            return;
+        }
+
         CreateMissingScenes();
-        EditorUtility.DisplayDialog(
-            "Juego de plataformas",
-            "Las escenas MainMenu y Level1 están listas y configuradas en Build Settings.",
-            "Aceptar");
+        if (AssetFileExists(MainMenuPath) && AssetFileExists(LevelPath))
+        {
+            EditorUtility.DisplayDialog(
+                "Juego de plataformas",
+                "Las escenas MainMenu y Level1 están listas y configuradas en Build Settings.",
+                "Aceptar");
+        }
+        else
+        {
+            EditorUtility.DisplayDialog(
+                "No se pudieron generar las escenas",
+                "Revisa la ventana Console de Unity para ver el error.",
+                "Aceptar");
+        }
     }
 
     private static void CreateMissingScenes()
@@ -42,6 +61,13 @@ internal static class PlatformerSceneGenerator
         if (EditorApplication.isCompiling || EditorApplication.isUpdating)
         {
             EditorApplication.delayCall += CreateMissingScenes;
+            return;
+        }
+
+        if (HasUntitledScene())
+        {
+            Debug.LogWarning(
+                "El juego no se generó porque Unity tiene una escena sin guardar. Guárdala o ciérrala y ejecuta Tools > Plataformas 2D > Crear escenas del juego.");
             return;
         }
 
@@ -561,5 +587,19 @@ internal static class PlatformerSceneGenerator
         string projectPath = Directory.GetParent(Application.dataPath).FullName;
         string absolutePath = Path.Combine(projectPath, assetPath.Replace('/', Path.DirectorySeparatorChar));
         return File.Exists(absolutePath);
+    }
+
+    private static bool HasUntitledScene()
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            Scene scene = SceneManager.GetSceneAt(i);
+            if (scene.IsValid() && string.IsNullOrEmpty(scene.path))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -63,7 +63,7 @@ public sealed class PlatformerPlayerController : MonoBehaviour
         isGrounded = Physics2D.OverlapCircle(
             transform.position + Vector3.down * 0.68f,
             0.12f,
-            Physics2D.defaultRaycastLayers);
+            Physics2D.DefaultRaycastLayers);
 
         if (transform.position.y < -9f)
         {
