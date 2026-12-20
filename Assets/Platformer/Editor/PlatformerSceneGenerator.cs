@@ -16,11 +16,13 @@ internal static class PlatformerSceneGenerator
     private const string MainMenuPath = RootPath + "/Scenes/MainMenu.unity";
     private const string LevelPath = RootPath + "/Scenes/Level1.unity";
     private const string SpriteAssetPath = RootPath + "/Art/PlatformerSprites.asset";
+    private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
     private const string CreateScenesMenuPath = "Tools/Plataformas 2D/Crear escenas del juego";
 
     private static Sprite pixelSprite;
     private static Sprite spikeSprite;
+    private static Sprite playerIdleSprite;
 
     static PlatformerSceneGenerator()
     {
@@ -73,7 +75,10 @@ internal static class PlatformerSceneGenerator
 
         Directory.CreateDirectory(Path.Combine(Application.dataPath, "Platformer/Scenes"));
         Directory.CreateDirectory(Path.Combine(Application.dataPath, "Platformer/Art"));
-        EnsureSprites();
+        if (!EnsureSprites())
+        {
+            return;
+        }
 
         Scene menuScene = default;
         bool menuSceneOpen = false;
@@ -112,8 +117,15 @@ internal static class PlatformerSceneGenerator
         }
     }
 
-    private static void EnsureSprites()
+    private static bool EnsureSprites()
     {
+        playerIdleSprite = AssetDatabase.LoadAssetAtPath<Sprite>(PlayerSpritePath);
+        if (playerIdleSprite == null)
+        {
+            Debug.LogError($"Could not load the player sprite at {PlayerSpritePath}.");
+            return false;
+        }
+
         if (AssetFileExists(SpriteAssetPath))
         {
             UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(SpriteAssetPath);
@@ -121,7 +133,7 @@ internal static class PlatformerSceneGenerator
             spikeSprite = assets.OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "PlatformerSpike");
             if (pixelSprite != null && spikeSprite != null)
             {
-                return;
+                return true;
             }
 
             AssetDatabase.DeleteAsset(SpriteAssetPath);
@@ -160,6 +172,7 @@ internal static class PlatformerSceneGenerator
         spikeSprite.name = "PlatformerSpike";
         AssetDatabase.AddObjectToAsset(spikeSprite, texture);
         AssetDatabase.SaveAssets();
+        return true;
     }
 
     private static void BuildMainMenuScene()
@@ -255,7 +268,7 @@ internal static class PlatformerSceneGenerator
         spawnObject.transform.position = new Vector3(-6f, -2.55f, 0f);
 
         GameObject player = CreateSpriteObject("Player", spawnObject.transform.position,
-            new Vector2(0.78f, 1.1f), new Color(0.28f, 0.82f, 0.92f), pixelSprite, 10);
+            new Vector2(0.78f, 0.73333335f), Color.white, playerIdleSprite, 10);
         BoxCollider2D playerCollider = player.AddComponent<BoxCollider2D>();
         playerCollider.size = new Vector2(0.72f, 1f);
         Rigidbody2D body = player.AddComponent<Rigidbody2D>();
@@ -263,10 +276,6 @@ internal static class PlatformerSceneGenerator
         body.freezeRotation = true;
         body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         body.interpolation = RigidbodyInterpolation2D.Interpolate;
-
-        GameObject eye = CreateSpriteObject("Player Eye", new Vector2(-5.78f, -2.38f),
-            new Vector2(0.12f, 0.12f), new Color(0.035f, 0.075f, 0.12f), pixelSprite, 11);
-        eye.transform.SetParent(player.transform, true);
 
         GameObject manager = new GameObject("Level Controller");
         LevelController levelController = manager.AddComponent<LevelController>();

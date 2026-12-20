@@ -16,6 +16,12 @@ public sealed class PlatformerPlayerController : MonoBehaviour
     private bool jumpQueued;
     private bool isGrounded;
     private bool isDead;
+    private bool hasGroundedState;
+    private Sprite idleSprite;
+    private Sprite[] walkFrames;
+    private Sprite[] jumpFrames;
+    private float walkAnimationTime;
+    private float landingAnimationTime;
 
     public bool IsDead => isDead;
 
@@ -23,6 +29,18 @@ public sealed class PlatformerPlayerController : MonoBehaviour
     {
         body = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        idleSprite = Resources.Load<Sprite>("PlayerSprites/GamerPlayerIdle");
+        walkFrames = LoadAnimationFrames("Walk");
+        jumpFrames = LoadAnimationFrames("Jump");
+
+        if (idleSprite == null)
+        {
+            Debug.LogError("Missing player idle sprite at Resources/PlayerSprites/GamerPlayerIdle.");
+        }
+        else
+        {
+            spriteRenderer.sprite = idleSprite;
+        }
     }
 
     private void Update()
@@ -60,10 +78,19 @@ public sealed class PlatformerPlayerController : MonoBehaviour
         }
 
         horizontalInput = Mathf.Clamp(horizontalInput, -1f, 1f);
+        bool wasGrounded = isGrounded;
         isGrounded = Physics2D.OverlapCircle(
             transform.position + Vector3.down * 0.68f,
             0.12f,
             Physics2D.DefaultRaycastLayers);
+
+        if (hasGroundedState && !wasGrounded && isGrounded)
+        {
+            landingAnimationTime = 0.12f;
+        }
+
+        hasGroundedState = true;
+        UpdateSpriteAnimation();
 
         if (transform.position.y < -9f)
         {
@@ -115,5 +142,78 @@ public sealed class PlatformerPlayerController : MonoBehaviour
         spriteRenderer.color = Color.white;
         isDead = false;
         levelController.RegisterDeath();
+    }
+
+    private static Sprite[] LoadAnimationFrames(string animationName)
+    {
+        Sprite[] frames = new Sprite[4];
+        for (int i = 0; i < frames.Length; i++)
+        {
+            string resourcePath = $"PlayerSprites/GamerPlayer{animationName}_{i}";
+            frames[i] = Resources.Load<Sprite>(resourcePath);
+            if (frames[i] == null)
+            {
+                Debug.LogError($"Missing player animation sprite at Resources/{resourcePath}.");
+            }
+        }
+
+        return frames;
+    }
+
+    private void UpdateSpriteAnimation()
+    {
+        if (idleSprite == null || !AreFramesAvailable(walkFrames) || !AreFramesAvailable(jumpFrames))
+        {
+            return;
+        }
+
+        if (!isGrounded)
+        {
+            landingAnimationTime = 0f;
+            spriteRenderer.sprite = body.linearVelocity.y > 0f ? jumpFrames[1] : jumpFrames[2];
+            return;
+        }
+
+        if (jumpQueued)
+        {
+            spriteRenderer.sprite = jumpFrames[0];
+            return;
+        }
+
+        if (landingAnimationTime > 0f)
+        {
+            landingAnimationTime = Mathf.Max(0f, landingAnimationTime - Time.deltaTime);
+            spriteRenderer.sprite = jumpFrames[3];
+            return;
+        }
+
+        if (Mathf.Abs(horizontalInput) > 0.01f)
+        {
+            walkAnimationTime += Time.deltaTime;
+            int frame = Mathf.FloorToInt(walkAnimationTime * 8f) % walkFrames.Length;
+            spriteRenderer.sprite = walkFrames[frame];
+            return;
+        }
+
+        walkAnimationTime = 0f;
+        spriteRenderer.sprite = idleSprite;
+    }
+
+    private static bool AreFramesAvailable(Sprite[] frames)
+    {
+        if (frames == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < frames.Length; i++)
+        {
+            if (frames[i] == null)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
