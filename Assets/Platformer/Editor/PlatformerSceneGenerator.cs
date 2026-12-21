@@ -25,7 +25,9 @@ internal static class PlatformerSceneGenerator
     private const string LavaFlowPath = EnvironmentPath + "/CastleLavaFlow.asset";
     private const string SewerGratePath = EnvironmentPath + "/CastleSewerGrate.png";
     private const string SewerSmokePath = EnvironmentPath + "/CastleSewerSmoke.asset";
+    private const string CastleEntranceDoorPath = EnvironmentPath + "/CastleEntranceDoor.png";
     private const string CastleInteriorBackgroundPath = EnvironmentPath + "/CastleInteriorBackground.png";
+    private const float SewerGrateVerticalScale = 0.73f;
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
     private const string CreateScenesMenuPath = "Tools/Plataformas 2D/Crear escenas del juego";
@@ -40,6 +42,7 @@ internal static class PlatformerSceneGenerator
     private static Sprite lavaFlowSprite;
     private static Sprite sewerGrateSprite;
     private static Sprite sewerSmokeSprite;
+    private static Sprite castleEntranceDoorSprite;
     private static Sprite castleInteriorBackgroundSprite;
 
     static PlatformerSceneGenerator()
@@ -208,6 +211,8 @@ internal static class PlatformerSceneGenerator
         ConfigureExistingPlatform("Raised Platform 4", 34.4f, -1.45f, 2.5f, 0.38f);
         ConfigureExistingPlatform("Raised Platform 5", 40f, -1.9f, 3.2f, 0.38f);
 
+        ConfigureCastleEntrance();
+
         ConfigureLavaPit(5f, 6.5f);
         ConfigureLavaPit(10.5f, 12f);
         ConfigureLavaPit(18f, 19.5f);
@@ -225,6 +230,67 @@ internal static class PlatformerSceneGenerator
         if (levelTitle != null)
         {
             levelTitle.text = "NIVEL 1  /  CASTILLO DE LAVA";
+        }
+    }
+
+    private static void ConfigureCastleEntrance()
+    {
+        GameObject leftSafetyWall = GameObject.Find("Left Safety Wall");
+        if (leftSafetyWall == null)
+        {
+            throw new InvalidOperationException("Could not find the left level boundary in Level1.");
+        }
+
+        SpriteRenderer safetyWallRenderer = leftSafetyWall.GetComponent<SpriteRenderer>();
+        if (safetyWallRenderer != null)
+        {
+            safetyWallRenderer.enabled = false;
+        }
+
+        SpriteRenderer groundRenderer = StartingGroundRenderer;
+        Vector2 doorPosition = new Vector2(
+            -7f, groundRenderer.bounds.max.y + castleEntranceDoorSprite.bounds.extents.y);
+        GameObject door = GameObject.Find("Castle Entrance Door");
+        if (door == null)
+        {
+            door = CreateSpriteObject(
+                "Castle Entrance Door", doorPosition, Vector2.one, Color.white, castleEntranceDoorSprite, -19);
+            return;
+        }
+
+        door.transform.position = doorPosition;
+        door.transform.localScale = Vector3.one;
+        SpriteRenderer doorRenderer = door.GetComponent<SpriteRenderer>();
+        if (doorRenderer == null)
+        {
+            doorRenderer = door.AddComponent<SpriteRenderer>();
+        }
+
+        doorRenderer.sprite = castleEntranceDoorSprite;
+        doorRenderer.color = Color.white;
+        doorRenderer.sortingOrder = -19;
+        doorRenderer.drawMode = SpriteDrawMode.Simple;
+    }
+
+    private static float SewerGrateCenterY
+    {
+        get => StartingGroundRenderer.bounds.max.y +
+               sewerGrateSprite.bounds.extents.y * SewerGrateVerticalScale;
+    }
+
+    private static SpriteRenderer StartingGroundRenderer
+    {
+        get
+        {
+            GameObject startingGround = GameObject.Find("Starting Ground");
+            SpriteRenderer renderer =
+                startingGround == null ? null : startingGround.GetComponent<SpriteRenderer>();
+            if (renderer == null)
+            {
+                throw new InvalidOperationException("Could not find the starting ground in Level1.");
+            }
+
+            return renderer;
         }
     }
 
@@ -357,7 +423,7 @@ internal static class PlatformerSceneGenerator
                 vent = new GameObject(ventName);
             }
 
-            ConfigureSewerVent(vent, new Vector2(currentStartX + i * 0.72f, -3.07f));
+            ConfigureSewerVent(vent, new Vector2(currentStartX + i * 0.72f, SewerGrateCenterY));
         }
     }
 
@@ -401,7 +467,7 @@ internal static class PlatformerSceneGenerator
         }
 
         grate.transform.localPosition = Vector3.zero;
-        grate.transform.localScale = new Vector3(0.72f, 0.73f, 1f);
+        grate.transform.localScale = new Vector3(0.72f, SewerGrateVerticalScale, 1f);
         SpriteRenderer grateRenderer = grate.GetComponent<SpriteRenderer>();
         if (grateRenderer == null)
         {
@@ -612,10 +678,13 @@ internal static class PlatformerSceneGenerator
             SewerGratePath, 64, 18, 64f, TextureWrapMode.Clamp);
         sewerSmokeSprite = EnsureGeneratedSprite(
             SewerSmokePath, "CastleSewerSmoke", 32, 32, GenerateSewerSmokePixels());
+        castleEntranceDoorSprite = EnsureImportedSprite(
+            CastleEntranceDoorPath, 128, 192, 32f, TextureWrapMode.Clamp);
         castleInteriorBackgroundSprite = EnsureCastleInteriorBackgroundSprite();
 
         return rockTileSprite != null && rockCapSprite != null && lavaSprite != null && lavaFlowSprite != null &&
-               sewerGrateSprite != null && sewerSmokeSprite != null && castleInteriorBackgroundSprite != null;
+               sewerGrateSprite != null && sewerSmokeSprite != null && castleEntranceDoorSprite != null &&
+               castleInteriorBackgroundSprite != null;
     }
 
     private static Sprite EnsureCastleInteriorBackgroundSprite()
@@ -946,14 +1015,15 @@ internal static class PlatformerSceneGenerator
         CreatePlatform("Raised Platform 4", 34.4f, -1.45f, 2.5f, 0.38f);
         CreatePlatform("Raised Platform 5", 40f, -1.9f, 3.2f, 0.38f);
 
-        CreateSewerVentGroup(2.6f, -3.07f, 3);
-        CreateSewerVentGroup(7.5f, -3.07f, 2);
-        CreateSewerVentGroup(13.4f, -3.07f, 3);
-        CreateSewerVentGroup(21.3f, -3.07f, 3);
-        CreateSewerVentGroup(30.1f, -3.07f, 3);
-        CreateSewerVentGroup(38f, -3.07f, 2);
+        CreateSewerVentGroup(2.6f, SewerGrateCenterY, 3);
+        CreateSewerVentGroup(7.5f, SewerGrateCenterY, 2);
+        CreateSewerVentGroup(13.4f, SewerGrateCenterY, 3);
+        CreateSewerVentGroup(21.3f, SewerGrateCenterY, 3);
+        CreateSewerVentGroup(30.1f, SewerGrateCenterY, 3);
+        CreateSewerVentGroup(38f, SewerGrateCenterY, 2);
 
         CreatePlayerAndGoal(camera);
+        ConfigureCastleEntrance();
         CreateLevelHud();
     }
 
