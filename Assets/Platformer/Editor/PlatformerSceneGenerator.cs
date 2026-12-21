@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,13 +17,23 @@ internal static class PlatformerSceneGenerator
     private const string MainMenuPath = RootPath + "/Scenes/MainMenu.unity";
     private const string LevelPath = RootPath + "/Scenes/Level1.unity";
     private const string SpriteAssetPath = RootPath + "/Art/PlatformerSprites.asset";
+    private const string EnvironmentPath = RootPath + "/Art/Environment";
+    private const string RockTilePath = EnvironmentPath + "/CastleRockTile.asset";
+    private const string RockCapPath = EnvironmentPath + "/CastleRockCap.asset";
+    private const string LavaPath = EnvironmentPath + "/CastleLava.asset";
+    private const string CastleWallPath = EnvironmentPath + "/CastleWall.asset";
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
     private const string CreateScenesMenuPath = "Tools/Plataformas 2D/Crear escenas del juego";
+    private const string RebuildLevelMenuPath = "Tools/Plataformas 2D/Regenerar Level1";
 
     private static Sprite pixelSprite;
     private static Sprite spikeSprite;
     private static Sprite playerIdleSprite;
+    private static Sprite rockTileSprite;
+    private static Sprite rockCapSprite;
+    private static Sprite lavaSprite;
+    private static Sprite castleWallSprite;
 
     static PlatformerSceneGenerator()
     {
@@ -55,6 +66,242 @@ internal static class PlatformerSceneGenerator
                 "No se pudieron generar las escenas",
                 "Revisa la ventana Console de Unity para ver el error.",
                 "Aceptar");
+        }
+    }
+
+    [MenuItem(RebuildLevelMenuPath)]
+    private static void RebuildLevelSceneFromMenu()
+    {
+        if (HasUntitledScene())
+        {
+            EditorUtility.DisplayDialog(
+                "Escena sin guardar",
+                "Guarda o cierra la escena actual antes de regenerar Level1.",
+                "Aceptar");
+            return;
+        }
+
+        if (EditorUtility.DisplayDialog(
+                "Regenerar Level1",
+                "Se actualizarán el fondo y las plataformas de Level1; el resto del nivel se conservará.",
+                "Regenerar",
+                "Cancelar"))
+        {
+            RebuildLevelSceneForAutomation();
+        }
+    }
+
+    public static void RebuildLevelSceneForAutomation()
+    {
+        if (!AssetFileExists(LevelPath))
+        {
+            throw new InvalidOperationException($"Could not find the level scene at {LevelPath}.");
+        }
+
+        if (!EnsureSprites())
+        {
+            throw new InvalidOperationException("The level scene could not be rebuilt because its sprites are unavailable.");
+        }
+
+        Scene levelScene = EditorSceneManager.OpenScene(LevelPath, OpenSceneMode.Single);
+        ApplyCastleEnvironment();
+        if (!EditorSceneManager.SaveScene(levelScene, LevelPath))
+        {
+            throw new InvalidOperationException($"Could not save the updated level scene at {LevelPath}.");
+        }
+
+        ConfigureBuildScenes();
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log($"Updated the castle environment in {LevelPath}.");
+    }
+
+    private static void ApplyCastleEnvironment()
+    {
+        Camera camera = GameObject.Find("Main Camera")?.GetComponent<Camera>();
+        if (camera == null)
+        {
+            throw new InvalidOperationException("Could not find the Main Camera in Level1.");
+        }
+
+        camera.backgroundColor = new Color(0.045f, 0.035f, 0.075f);
+
+        GameObject castleWall = GameObject.Find("Castle Wall");
+        if (castleWall == null)
+        {
+            castleWall = GameObject.Find("Distant Ridge 1");
+            if (castleWall != null)
+            {
+                castleWall.name = "Castle Wall";
+            }
+        }
+
+        if (castleWall == null)
+        {
+            castleWall = CreateTiledSpriteObject(
+                "Castle Wall", new Vector2(18f, 0f), new Vector2(64f, 10f),
+                Color.white, castleWallSprite, -20, 5f);
+        }
+
+        ConfigureTiledSpriteObject(
+            castleWall, new Vector2(18f, 0f), new Vector2(64f, 10f), Color.white, castleWallSprite, -20, 5f);
+
+        GameObject oldRidge = GameObject.Find("Distant Ridge 2");
+        if (oldRidge != null)
+        {
+            UnityEngine.Object.DestroyImmediate(oldRidge);
+        }
+
+        GameObject abyss = GameObject.Find("Abyss");
+        if (abyss == null)
+        {
+            abyss = CreateSpriteObject(
+                "Abyss", new Vector2(18f, -5.05f), new Vector2(64f, 2.1f),
+                new Color(0.035f, 0.028f, 0.055f), pixelSprite, -19, 4f);
+        }
+        else
+        {
+            abyss.transform.position = new Vector3(18f, -5.05f, 4f);
+            abyss.transform.localScale = new Vector3(64f, 2.1f, 1f);
+            SpriteRenderer renderer = abyss.GetComponent<SpriteRenderer>();
+            renderer.sprite = pixelSprite;
+            renderer.color = new Color(0.035f, 0.028f, 0.055f);
+            renderer.sortingOrder = -19;
+        }
+
+        ConfigureExistingPlatform("Starting Ground", -1.5f, -3.65f, 13f, 0.9f);
+        ConfigureExistingPlatform("Platform 2", 8.5f, -3.65f, 4f, 0.9f);
+        ConfigureExistingPlatform("Platform 3", 15f, -3.65f, 6f, 0.9f);
+        ConfigureExistingPlatform("Platform 4", 23f, -3.65f, 7f, 0.9f);
+        ConfigureExistingPlatform("Platform 5", 31f, -3.65f, 7f, 0.9f);
+        ConfigureExistingPlatform("Finish Ground", 40.5f, -3.65f, 8f, 0.9f);
+        ConfigureExistingPlatform("Raised Platform 1", 9.5f, -1.75f, 2.8f, 0.38f);
+        ConfigureExistingPlatform("Raised Platform 2", 16.4f, -1.45f, 2.5f, 0.38f);
+        ConfigureExistingPlatform("Raised Platform 3", 25.8f, -1.9f, 3.2f, 0.38f);
+        ConfigureExistingPlatform("Raised Platform 4", 34.4f, -1.45f, 2.5f, 0.38f);
+        ConfigureExistingPlatform("Raised Platform 5", 40f, -1.9f, 3.2f, 0.38f);
+
+        ConfigureLavaPit(5f, 6.5f);
+        ConfigureLavaPit(10.5f, 12f);
+        ConfigureLavaPit(18f, 19.5f);
+        ConfigureLavaPit(26.5f, 27.5f);
+        ConfigureLavaPit(34.5f, 36.5f);
+
+        UpdateSpikeGroup(2.6f, 2.6f, 3);
+        UpdateSpikeGroup(7.5f, 7.5f, 2);
+        UpdateSpikeGroup(13.4f, 13.4f, 3);
+        UpdateSpikeGroup(21.3f, 21.3f, 3);
+        UpdateSpikeGroup(30.1f, 30.1f, 3);
+        UpdateSpikeGroup(36.4f, 38f, 2);
+
+        Text levelTitle = GameObject.Find("Level Title")?.GetComponent<Text>();
+        if (levelTitle != null)
+        {
+            levelTitle.text = "NIVEL 1  /  CASTILLO DE LAVA";
+        }
+    }
+
+    private static void ConfigureExistingPlatform(string name, float x, float y, float width, float height)
+    {
+        GameObject platform = GameObject.Find(name);
+        if (platform == null)
+        {
+            throw new InvalidOperationException($"Could not find the platform '{name}' in Level1.");
+        }
+
+        Vector2 size = new Vector2(width, height);
+        ConfigureTiledSpriteObject(platform, new Vector2(x, y), size, Color.white, rockTileSprite, 0);
+
+        BoxCollider2D collider = platform.GetComponent<BoxCollider2D>();
+        if (collider == null)
+        {
+            collider = platform.AddComponent<BoxCollider2D>();
+        }
+
+        collider.isTrigger = false;
+        collider.offset = Vector2.zero;
+        collider.size = size;
+
+        float capHeight = Mathf.Min(height, 0.18f);
+        string capName = $"{name} Top";
+        GameObject cap = GameObject.Find(capName);
+        if (cap == null)
+        {
+            cap = CreateTiledSpriteObject(
+                capName,
+                new Vector2(x, y + height * 0.5f - capHeight * 0.5f),
+                new Vector2(width, capHeight),
+                Color.white,
+                rockCapSprite,
+                1);
+        }
+        else
+        {
+            ConfigureTiledSpriteObject(
+                cap,
+                new Vector2(x, y + height * 0.5f - capHeight * 0.5f),
+                new Vector2(width, capHeight),
+                Color.white,
+                rockCapSprite,
+                1);
+        }
+    }
+
+    private static void ConfigureLavaPit(float leftX, float rightX)
+    {
+        string pitName = $"Lava Pit {leftX:0}";
+        float width = rightX - leftX;
+        Vector2 center = new Vector2((leftX + rightX) * 0.5f, -4.4f);
+        GameObject lava = GameObject.Find(pitName);
+        if (lava == null)
+        {
+            lava = CreateTiledSpriteObject(
+                pitName, center, new Vector2(width, 0.45f), Color.white, lavaSprite, 2);
+        }
+        else
+        {
+            ConfigureTiledSpriteObject(
+                lava, center, new Vector2(width, 0.45f), Color.white, lavaSprite, 2);
+        }
+
+        BoxCollider2D collider = lava.GetComponent<BoxCollider2D>();
+        if (collider == null)
+        {
+            collider = lava.AddComponent<BoxCollider2D>();
+        }
+
+        collider.isTrigger = true;
+        collider.offset = Vector2.zero;
+        collider.size = new Vector2(width, 0.5f);
+
+        if (lava.GetComponent<LavaHazard>() == null)
+        {
+            lava.AddComponent<LavaHazard>();
+        }
+    }
+
+    private static void UpdateSpikeGroup(float originalStartX, float currentStartX, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            string originalName = $"Spike {originalStartX:0}-{i + 1}";
+            string currentName = $"Spike {currentStartX:0}-{i + 1}";
+            GameObject spike = GameObject.Find(originalName) ?? GameObject.Find(currentName);
+            if (spike == null)
+            {
+                throw new InvalidOperationException($"Could not find the spike '{originalName}' in Level1.");
+            }
+
+            Vector3 position = spike.transform.position;
+            position.x = currentStartX + i * 0.72f;
+            spike.transform.position = position;
+            spike.name = currentName;
+
+            SpriteRenderer renderer = spike.GetComponent<SpriteRenderer>();
+            if (renderer != null)
+            {
+                renderer.color = new Color(0.68f, 0.7f, 0.76f);
+            }
         }
     }
 
@@ -133,7 +380,7 @@ internal static class PlatformerSceneGenerator
             spikeSprite = assets.OfType<Sprite>().FirstOrDefault(sprite => sprite.name == "PlatformerSpike");
             if (pixelSprite != null && spikeSprite != null)
             {
-                return true;
+                return EnsureEnvironmentSprites();
             }
 
             AssetDatabase.DeleteAsset(SpriteAssetPath);
@@ -172,7 +419,273 @@ internal static class PlatformerSceneGenerator
         spikeSprite.name = "PlatformerSpike";
         AssetDatabase.AddObjectToAsset(spikeSprite, texture);
         AssetDatabase.SaveAssets();
-        return true;
+        return EnsureEnvironmentSprites();
+    }
+
+    private static bool EnsureEnvironmentSprites()
+    {
+        if (!AssetDatabase.IsValidFolder(EnvironmentPath) &&
+            string.IsNullOrEmpty(AssetDatabase.CreateFolder(RootPath + "/Art", "Environment")))
+        {
+            Debug.LogError($"Could not create the generated sprite folder at {EnvironmentPath}.");
+            return false;
+        }
+
+        rockTileSprite = EnsureGeneratedSprite(RockTilePath, "CastleRockTile", 32, 32, GenerateRockTilePixels());
+        rockCapSprite = EnsureGeneratedSprite(RockCapPath, "CastleRockCap", 32, 8, GenerateRockCapPixels());
+        lavaSprite = EnsureGeneratedSprite(LavaPath, "CastleLava", 32, 16, GenerateLavaPixels());
+        castleWallSprite = EnsureGeneratedSprite(
+            CastleWallPath, "CastleWall", 256, 320, GenerateCastleWallPixels());
+
+        return rockTileSprite != null && rockCapSprite != null && lavaSprite != null && castleWallSprite != null;
+    }
+
+    private static Sprite EnsureGeneratedSprite(
+        string assetPath,
+        string spriteName,
+        int width,
+        int height,
+        Color32[] pixels)
+    {
+        if (AssetFileExists(assetPath))
+        {
+            Sprite existingSprite = AssetDatabase.LoadAllAssetsAtPath(assetPath)
+                .OfType<Sprite>()
+                .FirstOrDefault(sprite => sprite.name == spriteName);
+            if (existingSprite != null)
+            {
+                Texture2D existingTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+                if (existingTexture == null || existingTexture.width != width || existingTexture.height != height)
+                {
+                    Debug.LogError($"The generated texture at {assetPath} has an unexpected size.");
+                    return null;
+                }
+
+                if (!existingTexture.GetPixels32().SequenceEqual(pixels))
+                {
+                    existingTexture.SetPixels32(pixels);
+                    existingTexture.Apply();
+                    EditorUtility.SetDirty(existingTexture);
+                    AssetDatabase.SaveAssets();
+                }
+
+                if (existingSprite.vertices.Length == 4)
+                {
+                    return existingSprite;
+                }
+
+                AssetDatabase.RemoveObjectFromAsset(existingSprite);
+                Sprite fullRectSprite = Sprite.Create(
+                    existingTexture,
+                    new Rect(0f, 0f, width, height),
+                    new Vector2(0.5f, 0.5f),
+                    32f,
+                    0u,
+                    SpriteMeshType.FullRect);
+                fullRectSprite.name = spriteName;
+                AssetDatabase.AddObjectToAsset(fullRectSprite, existingTexture);
+                AssetDatabase.SaveAssets();
+                return fullRectSprite;
+            }
+
+            Debug.LogError($"Could not find the generated sprite '{spriteName}' at {assetPath}.");
+            return null;
+        }
+
+        Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+        {
+            name = spriteName,
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Repeat
+        };
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        AssetDatabase.CreateAsset(texture, assetPath);
+
+        Sprite sprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, width, height),
+            new Vector2(0.5f, 0.5f),
+            32f,
+            0u,
+            SpriteMeshType.FullRect);
+        sprite.name = spriteName;
+        AssetDatabase.AddObjectToAsset(sprite, texture);
+        AssetDatabase.SaveAssets();
+        return sprite;
+    }
+
+    private static Color32[] GenerateRockTilePixels()
+    {
+        Color32[] pixels = new Color32[32 * 32];
+        Color32[] stoneColors =
+        {
+            new Color32(75, 78, 89, 255),
+            new Color32(88, 90, 101, 255),
+            new Color32(97, 98, 106, 255),
+            new Color32(67, 71, 83, 255)
+        };
+        Color32 mortarColor = new Color32(43, 45, 56, 255);
+
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                int row = y / 10;
+                int shiftedX = (x + (row % 2) * 16) % 32;
+                bool mortar = y % 10 == 0 || shiftedX == 0;
+                int variation = (x / 8 + y / 6 * 3 + x * y / 17) % stoneColors.Length;
+                Color32 color = mortar ? mortarColor : stoneColors[variation];
+
+                if (!mortar && y % 10 == 1 && x % 8 < 3)
+                {
+                    color = new Color32(112, 111, 116, 255);
+                }
+
+                pixels[y * 32 + x] = color;
+            }
+        }
+
+        return pixels;
+    }
+
+    private static Color32[] GenerateRockCapPixels()
+    {
+        Color32[] pixels = new Color32[32 * 8];
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                Color32 color = y switch
+                {
+                    7 => new Color32(170, 172, 168, 255),
+                    6 => new Color32(133, 140, 145, 255),
+                    0 => new Color32(54, 55, 66, 255),
+                    _ => new Color32(105, 109, 116, 255)
+                };
+                if (x % 16 == 0 && y < 7)
+                {
+                    color = new Color32(63, 65, 76, 255);
+                }
+
+                if (y == 5 && x % 8 < 2)
+                {
+                    color = new Color32(151, 152, 151, 255);
+                }
+
+                pixels[y * 32 + x] = color;
+            }
+        }
+
+        return pixels;
+    }
+
+    private static Color32[] GenerateLavaPixels()
+    {
+        Color32[] pixels = new Color32[32 * 16];
+        for (int y = 0; y < 16; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                int wave = 10 + Mathf.RoundToInt(Mathf.Sin(x * Mathf.PI * 2f / 32f) * 2f);
+                Color32 color = new Color32(0, 0, 0, 0);
+                if (y <= wave)
+                {
+                    if (y >= wave - 2)
+                    {
+                        color = new Color32(255, 190, 65, 255);
+                    }
+                    else if (y >= wave - 5)
+                    {
+                        color = new Color32(242, 98, 37, 255);
+                    }
+                    else
+                    {
+                        color = new Color32(145, 35, 40, 255);
+                    }
+
+                    if (y == wave - 1 && x % 8 < 2)
+                    {
+                        color = new Color32(255, 230, 114, 255);
+                    }
+                }
+
+                pixels[y * 32 + x] = color;
+            }
+        }
+
+        return pixels;
+    }
+
+    private static Color32[] GenerateCastleWallPixels()
+    {
+        const int width = 256;
+        const int height = 320;
+        Color32[] pixels = new Color32[width * height];
+        Color32[] stoneColors =
+        {
+            new Color32(38, 43, 59, 255),
+            new Color32(48, 54, 72, 255),
+            new Color32(57, 63, 82, 255),
+            new Color32(43, 49, 66, 255)
+        };
+        Color32 mortarColor = new Color32(29, 34, 49, 255);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                bool wall = y < 220;
+                bool parapet = y >= 220 && y < 250 && (y < 232 || x % 32 < 19);
+                bool tower = IsInsideCastleTower(x, y, 42, 86) || IsInsideCastleTower(x, y, 170, 214);
+                bool visible = wall || parapet || tower;
+                if (!visible)
+                {
+                    continue;
+                }
+
+                int row = y / 20;
+                int shiftedX = (x + (row % 2) * 16) % 32;
+                bool mortar = y % 20 == 0 || shiftedX == 0;
+                int variation = (x / 8 + y / 11 * 3 + x * y / 257) % stoneColors.Length;
+                Color32 color = mortar ? mortarColor : stoneColors[variation];
+
+                if (tower)
+                {
+                    color = mortar ? new Color32(25, 30, 44, 255) : new Color32(40, 46, 64, 255);
+                    if (y >= 300 && (x % 16 < 3 || y == 300))
+                    {
+                        color = new Color32(68, 72, 88, 255);
+                    }
+                }
+
+                if (IsCastleWindow(x, y))
+                {
+                    int localX = x % 64;
+                    bool glowingEdge = localX == 28 || localX == 35 || (localX >= 30 && localX <= 33 && y % 6 < 2);
+                    color = glowingEdge
+                        ? new Color32(238, 129, 55, 255)
+                        : new Color32(20, 24, 38, 255);
+                }
+
+                pixels[y * width + x] = color;
+            }
+        }
+
+        return pixels;
+    }
+
+    private static bool IsInsideCastleTower(int x, int y, int left, int right)
+    {
+        return x >= left && x < right && y >= 220;
+    }
+
+    private static bool IsCastleWindow(int x, int y)
+    {
+        int localX = x % 64;
+        bool inWindowColumn = localX >= 28 && localX <= 35;
+        bool inWindowHeight = (y >= 94 && y <= 126) || (y >= 158 && y <= 190);
+        return inWindowColumn && inWindowHeight;
     }
 
     private static void BuildMainMenuScene()
@@ -229,21 +742,27 @@ internal static class PlatformerSceneGenerator
 
     private static void BuildLevelScene()
     {
-        Camera camera = CreateCamera(new Color(0.035f, 0.075f, 0.12f));
+        Camera camera = CreateCamera(new Color(0.045f, 0.035f, 0.075f));
         CreateBackgroundMusic(camera.gameObject);
         CreateEventSystem();
 
-        CreateSpriteObject("Distant Ridge 1", new Vector2(9f, -1.5f), new Vector2(19f, 7f),
-            new Color(0.075f, 0.16f, 0.22f), spikeSprite, -5, 5f);
-        CreateSpriteObject("Distant Ridge 2", new Vector2(30f, -1.4f), new Vector2(24f, 6f),
-            new Color(0.07f, 0.13f, 0.2f), spikeSprite, -4, 5f);
+        CreateTiledSpriteObject(
+            "Castle Wall", new Vector2(18f, 0f), new Vector2(64f, 10f), Color.white, castleWallSprite, -20, 5f);
+        CreateSpriteObject("Abyss", new Vector2(18f, -5.05f), new Vector2(64f, 2.1f),
+            new Color(0.035f, 0.028f, 0.055f), pixelSprite, -19, 4f);
 
         CreatePlatform("Starting Ground", -1.5f, -3.65f, 13f, 0.9f);
-        CreatePlatform("Platform 2", 8.5f, -3.65f, 5f, 0.9f);
-        CreatePlatform("Platform 3", 15f, -3.65f, 7f, 0.9f);
-        CreatePlatform("Platform 4", 23f, -3.65f, 8f, 0.9f);
-        CreatePlatform("Platform 5", 31f, -3.65f, 8f, 0.9f);
-        CreatePlatform("Finish Ground", 39f, -3.65f, 10f, 0.9f);
+        CreatePlatform("Platform 2", 8.5f, -3.65f, 4f, 0.9f);
+        CreatePlatform("Platform 3", 15f, -3.65f, 6f, 0.9f);
+        CreatePlatform("Platform 4", 23f, -3.65f, 7f, 0.9f);
+        CreatePlatform("Platform 5", 31f, -3.65f, 7f, 0.9f);
+        CreatePlatform("Finish Ground", 40.5f, -3.65f, 8f, 0.9f);
+
+        CreateLavaPit(5f, 6.5f);
+        CreateLavaPit(10.5f, 12f);
+        CreateLavaPit(18f, 19.5f);
+        CreateLavaPit(26.5f, 27.5f);
+        CreateLavaPit(34.5f, 36.5f);
 
         CreatePlatform("Raised Platform 1", 9.5f, -1.75f, 2.8f, 0.38f);
         CreatePlatform("Raised Platform 2", 16.4f, -1.45f, 2.5f, 0.38f);
@@ -256,7 +775,7 @@ internal static class PlatformerSceneGenerator
         CreateSpikeGroup(13.4f, -3.07f, 3);
         CreateSpikeGroup(21.3f, -3.07f, 3);
         CreateSpikeGroup(30.1f, -3.07f, 3);
-        CreateSpikeGroup(36.4f, -3.07f, 2);
+        CreateSpikeGroup(38f, -3.07f, 2);
 
         CreatePlayerAndGoal(camera);
         CreateLevelHud();
@@ -313,7 +832,7 @@ internal static class PlatformerSceneGenerator
         SetRect(topBar.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -62f), new Vector2(1460f, 92f));
 
-        AddText(topBar.transform, "Level Title", "NIVEL 1  /  EL PRIMER SALTO",
+        AddText(topBar.transform, "Level Title", "NIVEL 1  /  CASTILLO DE LAVA",
             new Vector2(-450f, 0f), new Vector2(540f, 48f), 20, new Color(0.39f, 0.9f, 0.83f), FontStyle.Bold);
         AddText(topBar.transform, "Controls", "MOVER: A/D O ←/→     SALTAR: ESPACIO",
             new Vector2(90f, 0f), new Vector2(600f, 48f), 17, new Color(0.8f, 0.87f, 0.91f));
@@ -345,7 +864,7 @@ internal static class PlatformerSceneGenerator
         {
             float x = startX + i * 0.72f;
             GameObject spike = CreateSpriteObject($"Spike {startX:0}-{i + 1}", new Vector2(x, y),
-                new Vector2(0.72f, 0.72f), new Color(1f, 0.35f, 0.4f), spikeSprite, 3);
+                new Vector2(0.72f, 0.72f), new Color(0.68f, 0.7f, 0.76f), spikeSprite, 3);
             PolygonCollider2D collider = spike.AddComponent<PolygonCollider2D>();
             collider.isTrigger = true;
             collider.SetPath(0, new[]
@@ -360,11 +879,36 @@ internal static class PlatformerSceneGenerator
 
     private static void CreatePlatform(string name, float x, float y, float width, float height)
     {
-        GameObject platform = CreateSpriteObject(name, new Vector2(x, y), new Vector2(width, height),
-            new Color(0.12f, 0.25f, 0.34f), pixelSprite, 0);
-        platform.AddComponent<BoxCollider2D>();
-        CreateSpriteObject($"{name} Top", new Vector2(x, y + height * 0.42f),
-            new Vector2(width, 0.12f), new Color(0.1f, 0.75f, 0.66f), pixelSprite, 1);
+        GameObject platform = CreateTiledSpriteObject(
+            name, new Vector2(x, y), new Vector2(width, height), Color.white, rockTileSprite, 0);
+        BoxCollider2D collider = platform.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(width, height);
+
+        float capHeight = Mathf.Min(height, 0.18f);
+        CreateTiledSpriteObject(
+            $"{name} Top",
+            new Vector2(x, y + height * 0.5f - capHeight * 0.5f),
+            new Vector2(width, capHeight),
+            Color.white,
+            rockCapSprite,
+            1);
+    }
+
+    private static void CreateLavaPit(float leftX, float rightX)
+    {
+        float width = rightX - leftX;
+        Vector2 center = new Vector2((leftX + rightX) * 0.5f, -4.4f);
+        GameObject lava = CreateTiledSpriteObject(
+            $"Lava Pit {leftX:0}",
+            center,
+            new Vector2(width, 0.45f),
+            Color.white,
+            lavaSprite,
+            2);
+        BoxCollider2D collider = lava.AddComponent<BoxCollider2D>();
+        collider.isTrigger = true;
+        collider.size = new Vector2(width, 0.5f);
+        lava.AddComponent<LavaHazard>();
     }
 
     private static GameObject CreateSpriteObject(
@@ -384,6 +928,44 @@ internal static class PlatformerSceneGenerator
         renderer.color = color;
         renderer.sortingOrder = sortingOrder;
         return gameObject;
+    }
+
+    private static GameObject CreateTiledSpriteObject(
+        string name,
+        Vector2 position,
+        Vector2 size,
+        Color color,
+        Sprite sprite,
+        int sortingOrder,
+        float z = 0f)
+    {
+        GameObject gameObject = new GameObject(name);
+        ConfigureTiledSpriteObject(gameObject, position, size, color, sprite, sortingOrder, z);
+        return gameObject;
+    }
+
+    private static void ConfigureTiledSpriteObject(
+        GameObject gameObject,
+        Vector2 position,
+        Vector2 size,
+        Color color,
+        Sprite sprite,
+        int sortingOrder,
+        float z = 0f)
+    {
+        gameObject.transform.position = new Vector3(position.x, position.y, z);
+        gameObject.transform.localScale = Vector3.one;
+        SpriteRenderer renderer = gameObject.GetComponent<SpriteRenderer>();
+        if (renderer == null)
+        {
+            renderer = gameObject.AddComponent<SpriteRenderer>();
+        }
+
+        renderer.sprite = sprite;
+        renderer.color = color;
+        renderer.sortingOrder = sortingOrder;
+        renderer.drawMode = SpriteDrawMode.Tiled;
+        renderer.size = size;
     }
 
     private static Camera CreateCamera(Color backgroundColor)

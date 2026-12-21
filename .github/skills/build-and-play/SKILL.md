@@ -1,12 +1,12 @@
 ---
-name: unity-develop-playtest
-description: Compile the latest origin/develop snapshot of this Unity project and open Level1 in Play Mode for testing.
+name: build-and-play
+description: Compila origin/develop y abre Level1 en Unity Play Mode.
 disable-model-invocation: true
 ---
 
-# Probar develop en Unity
+# BuildAndPlay
 
-Al invocarse manualmente, compila la versión más reciente de `origin/develop` en un worktree aislado y abre Unity directamente en `Level1`, en Play Mode.
+Invócala en Copilot con `/build-and-play`. Compila la versión más reciente de `origin/develop` en un worktree aislado y abre Unity directamente en `Level1`, en Play Mode.
 
 1. Obtén la raíz del repositorio con `git rev-parse --show-toplevel`.
 2. Ejecuta el script incluido junto a este archivo con `sh`, pasando la raíz como argumento. El script valida el repositorio, descarga `origin/develop`, crea un worktree temporal detached y añade allí un lanzador de prueba temporal.
