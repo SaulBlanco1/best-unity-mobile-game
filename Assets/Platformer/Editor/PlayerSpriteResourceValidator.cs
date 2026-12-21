@@ -17,6 +17,9 @@ public static class PlayerSpriteResourceValidator
     private const int ExpectedLavaPitCount = 5;
     private const int ExpectedSewerVentCount = 16;
     private const float SewerGrateAlignmentTolerance = 0.005f;
+    private const float EntranceAlignmentTolerance = 0.005f;
+    // Keep the expected art offset independent from the generator's placement constant.
+    private const float EntranceDoorArtworkInsetPixels = 23f;
 
     private static readonly string[] PlatformNames =
     {
@@ -127,11 +130,13 @@ public static class PlayerSpriteResourceValidator
         GameObject leftSafetyWall = GameObject.Find("Left Safety Wall");
         SpriteRenderer leftSafetyWallRenderer =
             leftSafetyWall == null ? null : leftSafetyWall.GetComponent<SpriteRenderer>();
+        BoxCollider2D leftSafetyWallCollider =
+            leftSafetyWall == null ? null : leftSafetyWall.GetComponent<BoxCollider2D>();
         GameObject castleEntranceDoor = GameObject.Find("Castle Entrance Door");
         SpriteRenderer castleEntranceDoorRenderer =
             castleEntranceDoor == null ? null : castleEntranceDoor.GetComponent<SpriteRenderer>();
         if (leftSafetyWall == null ||
-            leftSafetyWall.GetComponent<BoxCollider2D>() == null ||
+            leftSafetyWallCollider == null ||
             (leftSafetyWallRenderer != null && leftSafetyWallRenderer.enabled) ||
             castleEntranceDoorRenderer == null ||
             castleEntranceDoorRenderer.sprite != castleEntranceDoorSprite ||
@@ -146,6 +151,28 @@ public static class PlayerSpriteResourceValidator
         if (startingGroundRenderer == null)
         {
             Debug.LogError("Level1 scene validation failed: the starting ground has no SpriteRenderer.");
+            isValid = false;
+        }
+        else if (leftSafetyWallCollider != null &&
+                 startingGroundRenderer.bounds.min.x >
+                 leftSafetyWallCollider.bounds.min.x + EntranceAlignmentTolerance)
+        {
+            Debug.LogError(
+                "Level1 scene validation failed: the starting ground must extend behind the invisible left boundary.");
+            isValid = false;
+        }
+
+        if (startingGroundRenderer != null &&
+            castleEntranceDoorRenderer != null &&
+            castleEntranceDoorSprite != null &&
+            castleEntranceDoorSprite.pixelsPerUnit > 0f &&
+            Mathf.Abs(
+                castleEntranceDoorRenderer.bounds.min.y +
+                EntranceDoorArtworkInsetPixels / castleEntranceDoorSprite.pixelsPerUnit -
+                startingGroundRenderer.bounds.max.y) > EntranceAlignmentTolerance)
+        {
+            Debug.LogError(
+                "Level1 scene validation failed: the visible castle door bottom must meet the top of the starting ground.");
             isValid = false;
         }
 

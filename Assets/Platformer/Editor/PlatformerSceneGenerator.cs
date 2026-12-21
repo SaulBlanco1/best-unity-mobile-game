@@ -27,8 +27,14 @@ internal static class PlatformerSceneGenerator
     private const string SewerSmokePath = EnvironmentPath + "/CastleSewerSmoke.asset";
     private const string CastleEntranceDoorPath = EnvironmentPath + "/CastleEntranceDoor.png";
     private const string CastleInteriorBackgroundPath = EnvironmentPath + "/CastleInteriorBackground.png";
+    private const float StartingGroundLeftEdgeX = -8.65f;
+    private const float StartingGroundRightEdgeX = 5f;
+    private const float StartingGroundWidth = StartingGroundRightEdgeX - StartingGroundLeftEdgeX;
+    private const float StartingGroundCenterX = (StartingGroundLeftEdgeX + StartingGroundRightEdgeX) * 0.5f;
     private const float SewerGrateVerticalScale = 0.73f;
     private const float SewerVentPositionY = -3.07f;
+    // Aligns the artwork's lower threshold row, rather than the sprite's stone footing.
+    private const float CastleEntranceDoorFloorInsetPixels = 23f;
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
     private const string CreateScenesMenuPath = "Tools/Plataformas 2D/Crear escenas del juego";
@@ -200,7 +206,8 @@ internal static class PlatformerSceneGenerator
             renderer.sortingOrder = -19;
         }
 
-        ConfigureExistingPlatform("Starting Ground", -1.5f, -3.65f, 13f, 0.9f);
+        ConfigureExistingPlatform(
+            "Starting Ground", StartingGroundCenterX, -3.65f, StartingGroundWidth, 0.9f);
         ConfigureExistingPlatform("Platform 2", 8.5f, -3.65f, 4f, 0.9f);
         ConfigureExistingPlatform("Platform 3", 15f, -3.65f, 6f, 0.9f);
         ConfigureExistingPlatform("Platform 4", 23f, -3.65f, 7f, 0.9f);
@@ -249,8 +256,11 @@ internal static class PlatformerSceneGenerator
         }
 
         SpriteRenderer groundRenderer = StartingGroundRenderer;
+        float doorFloorInset =
+            CastleEntranceDoorFloorInsetPixels / castleEntranceDoorSprite.pixelsPerUnit;
         Vector2 doorPosition = new Vector2(
-            -7f, groundRenderer.bounds.max.y + castleEntranceDoorSprite.bounds.extents.y);
+            -7f,
+            groundRenderer.bounds.max.y + castleEntranceDoorSprite.bounds.extents.y - doorFloorInset);
         GameObject door = GameObject.Find("Castle Entrance Door");
         if (door == null)
         {
@@ -994,7 +1004,8 @@ internal static class PlatformerSceneGenerator
         CreateSpriteObject("Abyss", new Vector2(18f, -5.05f), new Vector2(64f, 2.1f),
             new Color(0.035f, 0.028f, 0.055f), pixelSprite, -19, 4f);
 
-        CreatePlatform("Starting Ground", -1.5f, -3.65f, 13f, 0.9f);
+        CreatePlatform(
+            "Starting Ground", StartingGroundCenterX, -3.65f, StartingGroundWidth, 0.9f);
         CreatePlatform("Platform 2", 8.5f, -3.65f, 4f, 0.9f);
         CreatePlatform("Platform 3", 15f, -3.65f, 6f, 0.9f);
         CreatePlatform("Platform 4", 23f, -3.65f, 7f, 0.9f);
