@@ -19,11 +19,11 @@ internal static class PlatformerSceneGenerator
     private const string LevelPath = RootPath + "/Scenes/Level1.unity";
     private const string SpriteAssetPath = RootPath + "/Art/PlatformerSprites.asset";
     private const string EnvironmentPath = RootPath + "/Art/Environment";
-    private const string RockTilePath = EnvironmentPath + "/CastleRockTile.asset";
-    private const string RockCapPath = EnvironmentPath + "/CastleRockCap.asset";
+    private const string RockTilePath = EnvironmentPath + "/CastleRockTile.png";
+    private const string RockCapPath = EnvironmentPath + "/CastleRockCap.png";
     private const string LavaPath = EnvironmentPath + "/CastleLava.asset";
     private const string LavaFlowPath = EnvironmentPath + "/CastleLavaFlow.asset";
-    private const string SewerGratePath = EnvironmentPath + "/CastleSewerGrate.asset";
+    private const string SewerGratePath = EnvironmentPath + "/CastleSewerGrate.png";
     private const string SewerSmokePath = EnvironmentPath + "/CastleSewerSmoke.asset";
     private const string CastleInteriorBackgroundPath = EnvironmentPath + "/CastleInteriorBackground.png";
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
@@ -401,7 +401,7 @@ internal static class PlatformerSceneGenerator
         }
 
         grate.transform.localPosition = Vector3.zero;
-        grate.transform.localScale = new Vector3(0.72f, 0.55f, 1f);
+        grate.transform.localScale = new Vector3(0.72f, 0.73f, 1f);
         SpriteRenderer grateRenderer = grate.GetComponent<SpriteRenderer>();
         if (grateRenderer == null)
         {
@@ -601,13 +601,15 @@ internal static class PlatformerSceneGenerator
             return false;
         }
 
-        rockTileSprite = EnsureGeneratedSprite(RockTilePath, "CastleRockTile", 32, 32, GenerateRockTilePixels());
-        rockCapSprite = EnsureGeneratedSprite(RockCapPath, "CastleRockCap", 32, 8, GenerateRockCapPixels());
+        rockTileSprite = EnsureImportedSprite(
+            RockTilePath, 64, 64, 64f, TextureWrapMode.Repeat);
+        rockCapSprite = EnsureImportedSprite(
+            RockCapPath, 64, 16, 64f, TextureWrapMode.Repeat);
         lavaSprite = EnsureGeneratedSprite(LavaPath, "CastleLava", 32, 16, GenerateLavaPixels());
         lavaFlowSprite = EnsureGeneratedSprite(
             LavaFlowPath, "CastleLavaFlow", 16, 8, GenerateLavaFlowPixels());
-        sewerGrateSprite = EnsureGeneratedSprite(
-            SewerGratePath, "CastleSewerGrate", 32, 12, GenerateSewerGratePixels());
+        sewerGrateSprite = EnsureImportedSprite(
+            SewerGratePath, 64, 18, 64f, TextureWrapMode.Clamp);
         sewerSmokeSprite = EnsureGeneratedSprite(
             SewerSmokePath, "CastleSewerSmoke", 32, 32, GenerateSewerSmokePixels());
         castleInteriorBackgroundSprite = EnsureCastleInteriorBackgroundSprite();
@@ -618,10 +620,21 @@ internal static class PlatformerSceneGenerator
 
     private static Sprite EnsureCastleInteriorBackgroundSprite()
     {
-        TextureImporter importer = AssetImporter.GetAtPath(CastleInteriorBackgroundPath) as TextureImporter;
+        return EnsureImportedSprite(
+            CastleInteriorBackgroundPath, 2048, 320, 32f, TextureWrapMode.Repeat);
+    }
+
+    private static Sprite EnsureImportedSprite(
+        string assetPath,
+        int width,
+        int height,
+        float pixelsPerUnit,
+        TextureWrapMode wrapMode)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
         if (importer == null)
         {
-            Debug.LogError($"Could not import the castle interior background at {CastleInteriorBackgroundPath}.");
+            Debug.LogError($"Could not import the castle sprite at {assetPath}.");
             return null;
         }
 
@@ -630,11 +643,12 @@ internal static class PlatformerSceneGenerator
         bool importerSettingsChanged =
             importer.textureType != TextureImporterType.Sprite ||
             importer.spriteImportMode != SpriteImportMode.Single ||
-            importer.spritePixelsPerUnit != 32f ||
+            importer.spritePixelsPerUnit != pixelsPerUnit ||
             importer.filterMode != FilterMode.Point ||
-            importer.wrapMode != TextureWrapMode.Repeat ||
+            importer.wrapMode != wrapMode ||
             importer.mipmapEnabled ||
             importer.textureCompression != TextureImporterCompression.Uncompressed ||
+            !importer.alphaIsTransparency ||
             importer.maxTextureSize != 2048 ||
             textureSettings.spriteMeshType != SpriteMeshType.FullRect ||
             textureSettings.spriteAlignment != (int)SpriteAlignment.Center ||
@@ -647,21 +661,27 @@ internal static class PlatformerSceneGenerator
             importer.SetTextureSettings(textureSettings);
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
-            importer.spritePixelsPerUnit = 32f;
+            importer.spritePixelsPerUnit = pixelsPerUnit;
             importer.filterMode = FilterMode.Point;
-            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.wrapMode = wrapMode;
             importer.mipmapEnabled = false;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.alphaIsTransparency = true;
             importer.maxTextureSize = 2048;
             importer.SaveAndReimport();
         }
 
-        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(CastleInteriorBackgroundPath);
-        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(CastleInteriorBackgroundPath);
-        if (sprite == null || texture == null || texture.width != 2048 || texture.height != 320)
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+        if (sprite == null ||
+            texture == null ||
+            texture.width != width ||
+            texture.height != height ||
+            texture.filterMode != FilterMode.Point ||
+            texture.wrapMode != wrapMode ||
+            Mathf.Abs(sprite.pixelsPerUnit - pixelsPerUnit) > 0.001f)
         {
-            Debug.LogError(
-                $"The castle interior background at {CastleInteriorBackgroundPath} must be a 2048x320 Sprite.");
+            Debug.LogError($"The castle sprite at {assetPath} must be a {width}x{height} Sprite at {pixelsPerUnit} PPU.");
             return null;
         }
 
@@ -743,71 +763,6 @@ internal static class PlatformerSceneGenerator
         return sprite;
     }
 
-    private static Color32[] GenerateRockTilePixels()
-    {
-        Color32[] pixels = new Color32[32 * 32];
-        Color32[] stoneColors =
-        {
-            new Color32(75, 78, 89, 255),
-            new Color32(88, 90, 101, 255),
-            new Color32(97, 98, 106, 255),
-            new Color32(67, 71, 83, 255)
-        };
-        Color32 mortarColor = new Color32(43, 45, 56, 255);
-
-        for (int y = 0; y < 32; y++)
-        {
-            for (int x = 0; x < 32; x++)
-            {
-                int row = y / 10;
-                int shiftedX = (x + (row % 2) * 16) % 32;
-                bool mortar = y % 10 == 0 || shiftedX == 0;
-                int variation = (x / 8 + y / 6 * 3 + x * y / 17) % stoneColors.Length;
-                Color32 color = mortar ? mortarColor : stoneColors[variation];
-
-                if (!mortar && y % 10 == 1 && x % 8 < 3)
-                {
-                    color = new Color32(112, 111, 116, 255);
-                }
-
-                pixels[y * 32 + x] = color;
-            }
-        }
-
-        return pixels;
-    }
-
-    private static Color32[] GenerateRockCapPixels()
-    {
-        Color32[] pixels = new Color32[32 * 8];
-        for (int y = 0; y < 8; y++)
-        {
-            for (int x = 0; x < 32; x++)
-            {
-                Color32 color = y switch
-                {
-                    7 => new Color32(170, 172, 168, 255),
-                    6 => new Color32(133, 140, 145, 255),
-                    0 => new Color32(54, 55, 66, 255),
-                    _ => new Color32(105, 109, 116, 255)
-                };
-                if (x % 16 == 0 && y < 7)
-                {
-                    color = new Color32(63, 65, 76, 255);
-                }
-
-                if (y == 5 && x % 8 < 2)
-                {
-                    color = new Color32(151, 152, 151, 255);
-                }
-
-                pixels[y * 32 + x] = color;
-            }
-        }
-
-        return pixels;
-    }
-
     private static Color32[] GenerateLavaPixels()
     {
         Color32[] pixels = new Color32[32 * 16];
@@ -869,43 +824,6 @@ internal static class PlatformerSceneGenerator
                 {
                     pixels[(waveY - 2) * width + x] = trail;
                 }
-            }
-        }
-
-        return pixels;
-    }
-
-    private static Color32[] GenerateSewerGratePixels()
-    {
-        const int width = 32;
-        const int height = 12;
-        Color32[] pixels = new Color32[width * height];
-        Color32 rim = new Color32(127, 132, 141, 255);
-        Color32 highlight = new Color32(181, 184, 187, 255);
-        Color32 bar = new Color32(93, 99, 108, 255);
-        Color32 opening = new Color32(30, 34, 41, 255);
-
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                bool border = x == 0 || x == width - 1 || y == 0 || y == height - 1;
-                bool support = y == 4 || y == 8;
-                bool slat = x % 6 == 2 || x % 6 == 3;
-                Color32 color = border
-                    ? (y == height - 1 || x == 0 ? bar : rim)
-                    : support
-                        ? bar
-                        : slat
-                            ? (y == 2 ? highlight : rim)
-                            : opening;
-
-                if (!border && !support && slat && y == 9)
-                {
-                    color = bar;
-                }
-
-                pixels[y * width + x] = color;
             }
         }
 

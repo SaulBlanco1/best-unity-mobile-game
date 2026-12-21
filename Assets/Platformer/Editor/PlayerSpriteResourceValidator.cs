@@ -9,8 +9,26 @@ public static class PlayerSpriteResourceValidator
     private const string LevelScenePath = "Assets/Platformer/Scenes/Level1.unity";
     private const string CastleInteriorBackgroundPath =
         "Assets/Platformer/Art/Environment/CastleInteriorBackground.png";
+    private const string RockTilePath = "Assets/Platformer/Art/Environment/CastleRockTile.png";
+    private const string RockCapPath = "Assets/Platformer/Art/Environment/CastleRockCap.png";
+    private const string SewerGratePath = "Assets/Platformer/Art/Environment/CastleSewerGrate.png";
     private const int ExpectedLavaPitCount = 5;
     private const int ExpectedSewerVentCount = 16;
+
+    private static readonly string[] PlatformNames =
+    {
+        "Starting Ground",
+        "Platform 2",
+        "Platform 3",
+        "Platform 4",
+        "Platform 5",
+        "Finish Ground",
+        "Raised Platform 1",
+        "Raised Platform 2",
+        "Raised Platform 3",
+        "Raised Platform 4",
+        "Raised Platform 5"
+    };
 
     private static readonly string[] ResourcePaths =
     {
@@ -69,6 +87,9 @@ public static class PlayerSpriteResourceValidator
         GameObject background = GameObject.Find("Castle Interior Background");
         SpriteRenderer backgroundRenderer = background == null ? null : background.GetComponent<SpriteRenderer>();
         Sprite backgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>(CastleInteriorBackgroundPath);
+        Sprite rockTileSprite = AssetDatabase.LoadAssetAtPath<Sprite>(RockTilePath);
+        Sprite rockCapSprite = AssetDatabase.LoadAssetAtPath<Sprite>(RockCapPath);
+        Sprite sewerGrateSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SewerGratePath);
         if (backgroundRenderer == null ||
             backgroundRenderer.sprite == null ||
             backgroundRenderer.sprite != backgroundSprite ||
@@ -85,6 +106,45 @@ public static class PlayerSpriteResourceValidator
             Mathf.Abs(backgroundSprite.pivot.y - 160f) > 0.001f)
         {
             Debug.LogError("Level1 scene validation failed: the castle interior pixel-art background is missing or misconfigured.");
+            isValid = false;
+        }
+
+        if (!IsImportedSpriteConfigured(rockTileSprite, 64, 64, 64f, TextureWrapMode.Repeat))
+        {
+            Debug.LogError("Level1 scene validation failed: the castle floor stone sprite is missing or misconfigured.");
+            isValid = false;
+        }
+
+        if (!IsImportedSpriteConfigured(rockCapSprite, 64, 16, 64f, TextureWrapMode.Repeat))
+        {
+            Debug.LogError("Level1 scene validation failed: the castle floor edge sprite is missing or misconfigured.");
+            isValid = false;
+        }
+
+        if (!IsImportedSpriteConfigured(sewerGrateSprite, 64, 18, 64f, TextureWrapMode.Clamp))
+        {
+            Debug.LogError("Level1 scene validation failed: the castle sewer grate sprite is missing or misconfigured.");
+            isValid = false;
+        }
+
+        foreach (string platformName in PlatformNames)
+        {
+            GameObject platform = GameObject.Find(platformName);
+            SpriteRenderer platformRenderer = platform == null ? null : platform.GetComponent<SpriteRenderer>();
+            GameObject cap = GameObject.Find($"{platformName} Top");
+            SpriteRenderer capRenderer = cap == null ? null : cap.GetComponent<SpriteRenderer>();
+            if (platformRenderer != null &&
+                platformRenderer.sprite == rockTileSprite &&
+                platformRenderer.drawMode == SpriteDrawMode.Tiled &&
+                capRenderer != null &&
+                capRenderer.sprite == rockCapSprite &&
+                capRenderer.drawMode == SpriteDrawMode.Tiled)
+            {
+                continue;
+            }
+
+            Debug.LogError(
+                $"Level1 scene validation failed: '{platformName}' is missing its castle stone sprites.");
             isValid = false;
         }
 
@@ -133,10 +193,10 @@ public static class PlayerSpriteResourceValidator
 
                     Transform grate = gameObject.transform.Find("Sewer Grate");
                     SpriteRenderer ventRenderer = grate == null ? null : grate.GetComponent<SpriteRenderer>();
-                    if (ventRenderer == null || ventRenderer.sprite == null)
+                    if (ventRenderer == null || ventRenderer.sprite != sewerGrateSprite)
                     {
                         Debug.LogError(
-                            $"Level1 scene validation failed: '{gameObject.name}' is missing its grate sprite.");
+                            $"Level1 scene validation failed: '{gameObject.name}' is missing the castle sewer grate sprite.");
                         isValid = false;
                     }
 
@@ -217,9 +277,33 @@ public static class PlayerSpriteResourceValidator
 
         if (isValid)
         {
-            Debug.Log("Validated Level1 castle interior background, five moving lava hazards, and 16 smoking sewer vents.");
+            Debug.Log(
+                "Validated Level1 castle background, floor and sewer-grate sprites, five moving lava hazards, and 16 smoking sewer vents.");
         }
 
         return isValid;
+    }
+
+    private static bool IsImportedSpriteConfigured(
+        Sprite sprite,
+        int width,
+        int height,
+        float pixelsPerUnit,
+        TextureWrapMode wrapMode)
+    {
+        if (sprite == null || sprite.texture == null)
+        {
+            return false;
+        }
+
+        Texture2D texture = sprite.texture;
+        return texture.width == width &&
+               texture.height == height &&
+               texture.filterMode == FilterMode.Point &&
+               texture.wrapMode == wrapMode &&
+               Mathf.Abs(sprite.pixelsPerUnit - pixelsPerUnit) <= 0.001f &&
+               Mathf.Abs(sprite.pivot.x - width * 0.5f) <= 0.001f &&
+               Mathf.Abs(sprite.pivot.y - height * 0.5f) <= 0.001f &&
+               sprite.vertices.Length == 4;
     }
 }
