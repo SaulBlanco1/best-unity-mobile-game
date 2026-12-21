@@ -110,10 +110,18 @@ internal static class PlatformerSceneGenerator
         }
 
         Scene levelScene = EditorSceneManager.OpenScene(LevelPath, OpenSceneMode.Single);
-        ApplyCastleEnvironment();
-        if (!EditorSceneManager.SaveScene(levelScene, LevelPath))
+        try
         {
-            throw new InvalidOperationException($"Could not save the updated level scene at {LevelPath}.");
+            ApplyCastleEnvironment();
+            if (!EditorSceneManager.SaveScene(levelScene, LevelPath))
+            {
+                throw new InvalidOperationException($"Could not save the updated level scene at {LevelPath}.");
+            }
+        }
+        catch
+        {
+            EditorSceneManager.OpenScene(LevelPath, OpenSceneMode.Single);
+            throw;
         }
 
         ConfigureBuildScenes();
