@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 public static class BuildAndPlayLauncher
 {
     private const string LevelPath = "Assets/Platformer/Scenes/Level1.unity";
+    // This copied launcher must validate develop before the project-side validator is available there.
     private static readonly string[] PlayerSpriteResources =
     {
         "PlayerSprites/GamerPlayerIdle",
@@ -59,9 +60,22 @@ public static class BuildAndPlayLauncher
 
     private static void EnterPlayMode()
     {
+        EditorApplication.playModeStateChanged -= ConfirmPlayModeEntered;
+        EditorApplication.playModeStateChanged += ConfirmPlayModeEntered;
         if (!EditorApplication.isPlayingOrWillChangePlaymode)
         {
             EditorApplication.isPlaying = true;
         }
+    }
+
+    private static void ConfirmPlayModeEntered(PlayModeStateChange state)
+    {
+        if (state != PlayModeStateChange.EnteredPlayMode)
+        {
+            return;
+        }
+
+        EditorApplication.playModeStateChanged -= ConfirmPlayModeEntered;
+        Debug.Log("BuildAndPlay entered Play Mode.");
     }
 }

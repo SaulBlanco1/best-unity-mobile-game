@@ -71,7 +71,8 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
    compile_status=$?
    set -e
    if [ "$compile_status" -ne 0 ] ||
-      grep -Eq 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite' "$compile_log"; then
+      grep -Eq 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite' "$compile_log" ||
+      ! grep -Fq 'Validated all nine player animation sprites.' "$compile_log"; then
      echo "Unity validation failed; inspect $compile_log" >&2
      exit 1
    fi

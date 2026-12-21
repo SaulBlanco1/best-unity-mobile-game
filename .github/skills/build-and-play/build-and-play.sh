@@ -38,6 +38,13 @@ if [ -e "$launcher_path" ]; then
 fi
 cp "$skill_dir/BuildAndPlayLauncher.cs" "$launcher_path"
 
+level_scene_path="$worktree_path/Assets/Platformer/Scenes/Level1.unity"
+if [ ! -f "$level_scene_path" ]; then
+    echo "Required playtest scene is missing: $level_scene_path" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
 player_sprites_path="$worktree_path/Assets/Platformer/Art/Resources/PlayerSprites"
 for sprite_name in \
     GamerPlayerIdle.png \
@@ -100,11 +107,15 @@ compile_status=$?
 set -e
 
 compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite' "$compile_log" || true)"
-if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ]; then
+compile_success="$(grep -F 'Validated all nine player animation sprites.' "$compile_log" || true)"
+if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ] || [ -z "$compile_success" ]; then
     echo "Unity compilation/import failed for origin/develop ($develop_commit)." >&2
     echo "Unity exit code: $compile_status" >&2
     if [ -n "$compile_errors" ]; then
         printf '%s\n' "$compile_errors" >&2
+    fi
+    if [ -z "$compile_success" ]; then
+        echo "Unity did not confirm that all player sprites loaded." >&2
     fi
     echo "Full log: $compile_log" >&2
     echo "Playtest worktree: $worktree_path" >&2
@@ -112,11 +123,38 @@ if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ]; then
 fi
 
 gui_log="$worktree_path/Logs/BuildAndPlayPlaytest.log"
-open -n -a "$unity_app" --args \
+if ! open -n -a "$unity_app" --args \
     -projectPath "$worktree_path" \
     -executeMethod BuildAndPlayLauncher.OpenLevelAndPlay \
-    -logFile "$gui_log"
+    -logFile "$gui_log"; then
+    echo "Unity could not be launched for the playtest." >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
+playmode_started=0
+elapsed=0
+while [ "$elapsed" -lt 300 ]; do
+    if grep -Eq 'Could not find the platformer test scene|Could not open the platformer test scene' "$gui_log"; then
+        echo "Unity could not open Level1; inspect $gui_log" >&2
+        echo "Playtest worktree: $worktree_path" >&2
+        exit 1
+    fi
+    if grep -Fq 'BuildAndPlay entered Play Mode.' "$gui_log"; then
+        playmode_started=1
+        break
+    fi
+    sleep 1
+    elapsed=$((elapsed + 1))
+done
+
+if [ "$playmode_started" -ne 1 ]; then
+    echo "Unity did not confirm Play Mode within 300 seconds; inspect $gui_log" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
 
 printf 'BuildAndPlay opened origin/develop at %s\n' "$develop_commit"
 printf 'Playtest worktree: %s\n' "$worktree_path"
 printf 'Compile log: %s\n' "$compile_log"
+printf 'Play Mode log: %s\n' "$gui_log"
