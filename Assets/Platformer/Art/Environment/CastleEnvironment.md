@@ -10,7 +10,7 @@
 
 ## Recursos actuales
 
-- `CastleWall.asset`: muralla y torres de piedra oscura, con ventanas cálidas; 256 × 320 píxeles.
+- `CastleInteriorBackground.png`: fondo panorámico del interior gótico del castillo, 2048 × 320 píxeles; corredor de piedra tallada con arcos, ventanas estrechas, pilastras, estandartes y luz cálida de antorchas. Se reduce a una paleta de 64 colores y se amplía con vecino más próximo para conservar grupos de píxeles nítidos; cubre 64 × 10 unidades a 32 píxeles por unidad.
 - `CastleRockTile.asset`: bloque repetible de roca, 32 × 32 píxeles.
 - `CastleRockCap.asset`: superficie repetible de plataforma, 32 × 8 píxeles.
 - `CastleLava.asset`: lava roja y naranja con reflejos brillantes, 32 × 16 píxeles.
@@ -18,7 +18,7 @@
 - `CastleSewerGrate.asset`: rejilla metálica oscura con barras grises, 32 × 12 píxeles.
 - `CastleSewerSmoke.asset`: nube irregular gris semitransparente, 32 × 32 píxeles.
 
-Los siete recursos son texturas RGBA32 con un subasset Sprite de rectángulo completo, pivote centrado y 32 píxeles por unidad. Se generan en `Assets/Platformer/Editor/PlatformerSceneGenerator.cs` mediante `GenerateCastleWallPixels`, `GenerateRockTilePixels`, `GenerateRockCapPixels`, `GenerateLavaPixels`, `GenerateLavaFlowPixels`, `GenerateSewerGratePixels` y `GenerateSewerSmokePixels`, y se guardan mediante `EnsureGeneratedSprite`. Usan filtrado Point, repetición de textura y sin mipmaps; la muralla, la lava, los reflejos y el humo tienen píxeles transparentes fuera de su forma, mientras que las dos texturas de roca y la rejilla son opacas.
+El PNG del fondo se importa como Sprite de rectángulo completo, con pivote centrado, filtrado Point, repetición, sin mipmaps ni compresión y 32 píxeles por unidad. En `Level1`, el objeto `Castle Interior Background` lo dibuja detrás de la geometría del nivel, a lo largo de 64 × 10 unidades. Los otros seis recursos son texturas RGBA32 con un subasset Sprite de rectángulo completo y pivote centrado; se generan en `Assets/Platformer/Editor/PlatformerSceneGenerator.cs` mediante `GenerateRockTilePixels`, `GenerateRockCapPixels`, `GenerateLavaPixels`, `GenerateLavaFlowPixels`, `GenerateSewerGratePixels` y `GenerateSewerSmokePixels`, y se guardan mediante `EnsureGeneratedSprite`. Usan filtrado Point, repetición de textura y sin mipmaps; la lava, los reflejos y el humo tienen píxeles transparentes fuera de su forma, mientras que las dos texturas de roca y la rejilla son opacas.
 
 En `Level1`, cinco huecos contienen lava que elimina al jugador. Los reflejos de `CastleLavaFlow` se desplazan de lado a lado dentro de cada hueco y oscilan levemente en vertical, mientras que la capa base conserva el pulso de color. Las posiciones actuales de los huecos son x=5–6.5, 10.5–12, 18–19.5, 26.5–27.5 y 34.5–36.5. La muerte por contacto corresponde a `LavaHazard`, no al recurso visual.
 

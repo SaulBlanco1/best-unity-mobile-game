@@ -7,6 +7,8 @@ using UnityEngine.SceneManagement;
 public static class PlayerSpriteResourceValidator
 {
     private const string LevelScenePath = "Assets/Platformer/Scenes/Level1.unity";
+    private const string CastleInteriorBackgroundPath =
+        "Assets/Platformer/Art/Environment/CastleInteriorBackground.png";
     private const int ExpectedLavaPitCount = 5;
     private const int ExpectedSewerVentCount = 16;
 
@@ -64,6 +66,28 @@ public static class PlayerSpriteResourceValidator
         bool isValid = true;
         int lavaPitCount = 0;
         int sewerVentCount = 0;
+        GameObject background = GameObject.Find("Castle Interior Background");
+        SpriteRenderer backgroundRenderer = background == null ? null : background.GetComponent<SpriteRenderer>();
+        Sprite backgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>(CastleInteriorBackgroundPath);
+        if (backgroundRenderer == null ||
+            backgroundRenderer.sprite == null ||
+            backgroundRenderer.sprite != backgroundSprite ||
+            backgroundRenderer.sortingOrder != -20 ||
+            backgroundRenderer.drawMode != SpriteDrawMode.Tiled ||
+            Mathf.Abs(backgroundRenderer.size.x - 64f) > 0.001f ||
+            Mathf.Abs(backgroundRenderer.size.y - 10f) > 0.001f ||
+            backgroundSprite == null ||
+            backgroundSprite.texture.width != 2048 ||
+            backgroundSprite.texture.height != 320 ||
+            backgroundSprite.texture.filterMode != FilterMode.Point ||
+            Mathf.Abs(backgroundSprite.pixelsPerUnit - 32f) > 0.001f ||
+            Mathf.Abs(backgroundSprite.pivot.x - 1024f) > 0.001f ||
+            Mathf.Abs(backgroundSprite.pivot.y - 160f) > 0.001f)
+        {
+            Debug.LogError("Level1 scene validation failed: the castle interior pixel-art background is missing or misconfigured.");
+            isValid = false;
+        }
+
         foreach (GameObject root in levelScene.GetRootGameObjects())
         {
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
@@ -193,7 +217,7 @@ public static class PlayerSpriteResourceValidator
 
         if (isValid)
         {
-            Debug.Log("Validated Level1 scene references, five moving lava hazards, and 16 smoking sewer vents.");
+            Debug.Log("Validated Level1 castle interior background, five moving lava hazards, and 16 smoking sewer vents.");
         }
 
         return isValid;

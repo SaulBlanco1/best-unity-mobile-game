@@ -25,7 +25,7 @@ internal static class PlatformerSceneGenerator
     private const string LavaFlowPath = EnvironmentPath + "/CastleLavaFlow.asset";
     private const string SewerGratePath = EnvironmentPath + "/CastleSewerGrate.asset";
     private const string SewerSmokePath = EnvironmentPath + "/CastleSewerSmoke.asset";
-    private const string CastleWallPath = EnvironmentPath + "/CastleWall.asset";
+    private const string CastleInteriorBackgroundPath = EnvironmentPath + "/CastleInteriorBackground.png";
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
     private const string CreateScenesMenuPath = "Tools/Plataformas 2D/Crear escenas del juego";
@@ -40,7 +40,7 @@ internal static class PlatformerSceneGenerator
     private static Sprite lavaFlowSprite;
     private static Sprite sewerGrateSprite;
     private static Sprite sewerSmokeSprite;
-    private static Sprite castleWallSprite;
+    private static Sprite castleInteriorBackgroundSprite;
 
     static PlatformerSceneGenerator()
     {
@@ -147,25 +147,31 @@ internal static class PlatformerSceneGenerator
 
         camera.backgroundColor = new Color(0.045f, 0.035f, 0.075f);
 
-        GameObject castleWall = GameObject.Find("Castle Wall");
-        if (castleWall == null)
+        GameObject castleBackground = GameObject.Find("Castle Interior Background");
+        if (castleBackground == null)
         {
-            castleWall = GameObject.Find("Distant Ridge 1");
-            if (castleWall != null)
+            castleBackground = GameObject.Find("Castle Wall");
+            if (castleBackground == null)
             {
-                castleWall.name = "Castle Wall";
+                castleBackground = GameObject.Find("Distant Ridge 1");
+            }
+
+            if (castleBackground != null)
+            {
+                castleBackground.name = "Castle Interior Background";
             }
         }
 
-        if (castleWall == null)
+        if (castleBackground == null)
         {
-            castleWall = CreateTiledSpriteObject(
-                "Castle Wall", new Vector2(18f, 0f), new Vector2(64f, 10f),
-                Color.white, castleWallSprite, -20, 5f);
+            castleBackground = CreateTiledSpriteObject(
+                "Castle Interior Background", new Vector2(18f, 0f), new Vector2(64f, 10f),
+                Color.white, castleInteriorBackgroundSprite, -20, 5f);
         }
 
         ConfigureTiledSpriteObject(
-            castleWall, new Vector2(18f, 0f), new Vector2(64f, 10f), Color.white, castleWallSprite, -20, 5f);
+            castleBackground, new Vector2(18f, 0f), new Vector2(64f, 10f), Color.white,
+            castleInteriorBackgroundSprite, -20, 5f);
 
         GameObject oldRidge = GameObject.Find("Distant Ridge 2");
         if (oldRidge != null)
@@ -604,11 +610,62 @@ internal static class PlatformerSceneGenerator
             SewerGratePath, "CastleSewerGrate", 32, 12, GenerateSewerGratePixels());
         sewerSmokeSprite = EnsureGeneratedSprite(
             SewerSmokePath, "CastleSewerSmoke", 32, 32, GenerateSewerSmokePixels());
-        castleWallSprite = EnsureGeneratedSprite(
-            CastleWallPath, "CastleWall", 256, 320, GenerateCastleWallPixels());
+        castleInteriorBackgroundSprite = EnsureCastleInteriorBackgroundSprite();
 
         return rockTileSprite != null && rockCapSprite != null && lavaSprite != null && lavaFlowSprite != null &&
-               sewerGrateSprite != null && sewerSmokeSprite != null && castleWallSprite != null;
+               sewerGrateSprite != null && sewerSmokeSprite != null && castleInteriorBackgroundSprite != null;
+    }
+
+    private static Sprite EnsureCastleInteriorBackgroundSprite()
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(CastleInteriorBackgroundPath) as TextureImporter;
+        if (importer == null)
+        {
+            Debug.LogError($"Could not import the castle interior background at {CastleInteriorBackgroundPath}.");
+            return null;
+        }
+
+        TextureImporterSettings textureSettings = new TextureImporterSettings();
+        importer.ReadTextureSettings(textureSettings);
+        bool importerSettingsChanged =
+            importer.textureType != TextureImporterType.Sprite ||
+            importer.spriteImportMode != SpriteImportMode.Single ||
+            importer.spritePixelsPerUnit != 32f ||
+            importer.filterMode != FilterMode.Point ||
+            importer.wrapMode != TextureWrapMode.Repeat ||
+            importer.mipmapEnabled ||
+            importer.textureCompression != TextureImporterCompression.Uncompressed ||
+            importer.maxTextureSize != 2048 ||
+            textureSettings.spriteMeshType != SpriteMeshType.FullRect ||
+            textureSettings.spriteAlignment != (int)SpriteAlignment.Center ||
+            textureSettings.spritePivot != new Vector2(0.5f, 0.5f);
+        if (importerSettingsChanged)
+        {
+            textureSettings.spriteMeshType = SpriteMeshType.FullRect;
+            textureSettings.spriteAlignment = (int)SpriteAlignment.Center;
+            textureSettings.spritePivot = new Vector2(0.5f, 0.5f);
+            importer.SetTextureSettings(textureSettings);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = 32f;
+            importer.filterMode = FilterMode.Point;
+            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.mipmapEnabled = false;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.maxTextureSize = 2048;
+            importer.SaveAndReimport();
+        }
+
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(CastleInteriorBackgroundPath);
+        Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(CastleInteriorBackgroundPath);
+        if (sprite == null || texture == null || texture.width != 2048 || texture.height != 320)
+        {
+            Debug.LogError(
+                $"The castle interior background at {CastleInteriorBackgroundPath} must be a 2048x320 Sprite.");
+            return null;
+        }
+
+        return sprite;
     }
 
     private static Sprite EnsureGeneratedSprite(
@@ -888,77 +945,6 @@ internal static class PlatformerSceneGenerator
         return pixels;
     }
 
-    private static Color32[] GenerateCastleWallPixels()
-    {
-        const int width = 256;
-        const int height = 320;
-        Color32[] pixels = new Color32[width * height];
-        Color32[] stoneColors =
-        {
-            new Color32(38, 43, 59, 255),
-            new Color32(48, 54, 72, 255),
-            new Color32(57, 63, 82, 255),
-            new Color32(43, 49, 66, 255)
-        };
-        Color32 mortarColor = new Color32(29, 34, 49, 255);
-
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                bool wall = y < 220;
-                bool parapet = y >= 220 && y < 250 && (y < 232 || x % 32 < 19);
-                bool tower = IsInsideCastleTower(x, y, 42, 86) || IsInsideCastleTower(x, y, 170, 214);
-                bool visible = wall || parapet || tower;
-                if (!visible)
-                {
-                    continue;
-                }
-
-                int row = y / 20;
-                int shiftedX = (x + (row % 2) * 16) % 32;
-                bool mortar = y % 20 == 0 || shiftedX == 0;
-                int variation = (x / 8 + y / 11 * 3 + x * y / 257) % stoneColors.Length;
-                Color32 color = mortar ? mortarColor : stoneColors[variation];
-
-                if (tower)
-                {
-                    color = mortar ? new Color32(25, 30, 44, 255) : new Color32(40, 46, 64, 255);
-                    if (y >= 300 && (x % 16 < 3 || y == 300))
-                    {
-                        color = new Color32(68, 72, 88, 255);
-                    }
-                }
-
-                if (IsCastleWindow(x, y))
-                {
-                    int localX = x % 64;
-                    bool glowingEdge = localX == 28 || localX == 35 || (localX >= 30 && localX <= 33 && y % 6 < 2);
-                    color = glowingEdge
-                        ? new Color32(238, 129, 55, 255)
-                        : new Color32(20, 24, 38, 255);
-                }
-
-                pixels[y * width + x] = color;
-            }
-        }
-
-        return pixels;
-    }
-
-    private static bool IsInsideCastleTower(int x, int y, int left, int right)
-    {
-        return x >= left && x < right && y >= 220;
-    }
-
-    private static bool IsCastleWindow(int x, int y)
-    {
-        int localX = x % 64;
-        bool inWindowColumn = localX >= 28 && localX <= 35;
-        bool inWindowHeight = (y >= 94 && y <= 126) || (y >= 158 && y <= 190);
-        return inWindowColumn && inWindowHeight;
-    }
-
     private static void BuildMainMenuScene()
     {
         Camera camera = CreateCamera(new Color(0.035f, 0.075f, 0.12f));
@@ -1018,7 +1004,8 @@ internal static class PlatformerSceneGenerator
         CreateEventSystem();
 
         CreateTiledSpriteObject(
-            "Castle Wall", new Vector2(18f, 0f), new Vector2(64f, 10f), Color.white, castleWallSprite, -20, 5f);
+            "Castle Interior Background", new Vector2(18f, 0f), new Vector2(64f, 10f),
+            Color.white, castleInteriorBackgroundSprite, -20, 5f);
         CreateSpriteObject("Abyss", new Vector2(18f, -5.05f), new Vector2(64f, 2.1f),
             new Color(0.035f, 0.028f, 0.055f), pixelSprite, -19, 4f);
 
