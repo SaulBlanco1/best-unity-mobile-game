@@ -4,7 +4,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public static class CopilotUnityDevelopPlaytestLauncher
+public static class BuildAndPlayLauncher
 {
     private const string LevelPath = "Assets/Platformer/Scenes/Level1.unity";
 

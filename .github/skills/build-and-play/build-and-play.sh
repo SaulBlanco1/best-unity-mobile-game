@@ -24,19 +24,19 @@ git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop
 develop_commit="$(git -C "$repo_root" rev-parse origin/develop)"
 
 temporary_root="${TMPDIR:-/tmp}"
-worktree_path="$(mktemp -d "${temporary_root%/}/unity-develop-playtest.XXXXXX")"
+worktree_path="$(mktemp -d "${temporary_root%/}/build-and-play.XXXXXX")"
 if ! git -C "$repo_root" worktree add --detach "$worktree_path" "$develop_commit"; then
     echo "Could not create an isolated worktree for origin/develop at $worktree_path" >&2
     exit 1
 fi
 
-launcher_path="$worktree_path/Assets/Platformer/Editor/CopilotUnityDevelopPlaytestLauncher.cs"
+launcher_path="$worktree_path/Assets/Platformer/Editor/BuildAndPlayLauncher.cs"
 if [ -e "$launcher_path" ]; then
     echo "A playtest launcher already exists in the develop worktree: $launcher_path" >&2
     echo "Playtest worktree: $worktree_path" >&2
     exit 1
 fi
-cp "$skill_dir/CopilotUnityDevelopPlaytestLauncher.cs" "$launcher_path"
+cp "$skill_dir/BuildAndPlayLauncher.cs" "$launcher_path"
 
 project_version="$(sed -n 's/^m_EditorVersion: //p' "$worktree_path/ProjectSettings/ProjectVersion.txt")"
 if ! printf '%s\n' "$project_version" | grep -Eq '^[0-9]+(\.[0-9]+){2}[abfp][0-9]+$'; then
@@ -79,7 +79,7 @@ if ! command -v open >/dev/null 2>&1; then
 fi
 
 mkdir -p "$worktree_path/Logs"
-compile_log="$worktree_path/Logs/CopilotDevelopCompile.log"
+compile_log="$worktree_path/Logs/BuildAndPlayCompile.log"
 set +e
 "$unity_bin" -batchmode -nographics -quit -projectPath "$worktree_path" -logFile "$compile_log"
 compile_status=$?
@@ -97,12 +97,12 @@ if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ]; then
     exit 1
 fi
 
-gui_log="$worktree_path/Logs/CopilotDevelopPlaytest.log"
+gui_log="$worktree_path/Logs/BuildAndPlayPlaytest.log"
 open -n -a "$unity_app" --args \
     -projectPath "$worktree_path" \
-    -executeMethod CopilotUnityDevelopPlaytestLauncher.OpenLevelAndPlay \
+    -executeMethod BuildAndPlayLauncher.OpenLevelAndPlay \
     -logFile "$gui_log"
 
-printf 'Unity opened for origin/develop at %s\n' "$develop_commit"
+printf 'BuildAndPlay opened origin/develop at %s\n' "$develop_commit"
 printf 'Playtest worktree: %s\n' "$worktree_path"
 printf 'Compile log: %s\n' "$compile_log"

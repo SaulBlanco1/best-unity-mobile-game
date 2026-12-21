@@ -72,11 +72,11 @@ internal static class PlatformerSceneGenerator
     [MenuItem(RebuildLevelMenuPath)]
     private static void RebuildLevelSceneFromMenu()
     {
-        if (HasUntitledScene())
+        if (HasUntitledScene() || HasDirtyScene())
         {
             EditorUtility.DisplayDialog(
                 "Escena sin guardar",
-                "Guarda o cierra la escena actual antes de regenerar Level1.",
+                "Guarda o cierra las escenas sin guardar antes de regenerar Level1.",
                 "Aceptar");
             return;
         }
@@ -93,6 +93,12 @@ internal static class PlatformerSceneGenerator
 
     public static void RebuildLevelSceneForAutomation()
     {
+        if (HasDirtyScene())
+        {
+            throw new InvalidOperationException(
+                "Could not rebuild Level1 while a modified scene is open. Save or close it first.");
+        }
+
         if (!AssetFileExists(LevelPath))
         {
             throw new InvalidOperationException($"Could not find the level scene at {LevelPath}.");
@@ -1186,6 +1192,20 @@ internal static class PlatformerSceneGenerator
         {
             Scene scene = SceneManager.GetSceneAt(i);
             if (scene.IsValid() && string.IsNullOrEmpty(scene.path))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasDirtyScene()
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+        {
+            Scene scene = SceneManager.GetSceneAt(i);
+            if (scene.IsValid() && scene.isDirty)
             {
                 return true;
             }

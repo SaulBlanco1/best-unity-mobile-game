@@ -26,9 +26,27 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
    Si hay archivos sensibles, ajenos o dudosos, no los prepares ni los descartes: detente y pregunta. No uses `git add -A` sin haber revisado todo el contenido que incluiría. Si falla el commit, detente y explica el error.
 3. Confirma que el worktree quedó limpio. Guarda el SHA de `HEAD` como origen y actualiza la referencia remota de destino con `git fetch origin +refs/heads/develop:refs/remotes/origin/develop`. Guarda el SHA de `origin/develop` como base. Confirma que comparten ancestro y que hay commits de origen pendientes de integrar. Si no hay ninguno, informa que no hay nada que mergear.
 4. Resume los commits pendientes y el diff completo `origin/develop...HEAD`. No excluyas cambios por parecer secundarios: este resumen define exactamente qué significa «todo» para esta ejecución.
-5. Lanza en paralelo dos revisiones independientes, de solo lectura, con los agentes `code-review` y `rubber-duck`. Ambos deben revisar el diff completo y la intención del cambio; no dividas archivos, áreas ni subsistemas entre ellos y no les pidas que editen. Espera ambos resultados. Si cualquiera identifica un problema relevante, un bloqueo o una discrepancia que no puedas resolver con evidencia, detente antes del merge y resume los hallazgos.
+5. Lanza en paralelo dos revisiones independientes y de solo lectura. Usa `code-review` y `rubber-duck`; si uno no está disponible, usa `general-purpose` para esa revisión completa. Ambos revisores deben recibir el diff completo y la intención del cambio; no dividas archivos, áreas ni subsistemas y no les pidas que editen. Espera ambos resultados. Si no puedes obtener dos revisiones completas, o cualquiera identifica un problema relevante, un bloqueo o una discrepancia que no puedas resolver con evidencia, detente antes del merge y resume los hallazgos.
 6. Crea un directorio temporal y añade allí un worktree detached basado exactamente en el SHA de `origin/develop` guardado en el paso 3. En ese worktree ejecuta `git merge --no-ff --no-commit <SHA-origen>`. Si hay conflictos, detente, no los resuelvas y deja el worktree para inspección; informa de su ruta.
-7. Ejecuta en el worktree temporal las pruebas o comprobaciones pertinentes para los cambios revisados. Si fallan, detente. No declares validado aquello que no hayas ejecutado y no prepares cambios generados por las pruebas.
+7. Valida el resultado ya mergeado en el worktree temporal. En este proyecto Unity, lee `ProjectSettings/ProjectVersion.txt`, resuelve el Editor de esa versión usando el mismo mecanismo que `.github/skills/build-and-play/build-and-play.sh` (incluido `UNITY_EDITOR`) y ejecuta:
+
+   ```sh
+   mkdir -p "$merge_worktree/Logs"
+   compile_log="$merge_worktree/Logs/SwarmAndMergeUnityCompile.log"
+   set +e
+   "$unity_bin" -batchmode -nographics -quit \
+     -projectPath "$merge_worktree" \
+     -logFile "$compile_log"
+   compile_status=$?
+   set -e
+   if [ "$compile_status" -ne 0 ] ||
+      grep -Eq 'error CS[0-9]+|Script compilation failed|Compilation failed' "$compile_log"; then
+     echo "Unity validation failed; inspect $compile_log" >&2
+     exit 1
+   fi
+   ```
+
+   Exige código de salida cero y ausencia en el log de `error CS...`, `Script compilation failed` o `Compilation failed`. Si Unity de esa versión no está disponible, la compilación falla o aparecen esos errores, detente. Esta validación debe usar el worktree del merge; `/build-and-play` prueba `origin/develop` y no sustituye esta comprobación. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
 8. Antes de confirmar el merge, verifica que el índice contiene el resultado del merge y no incluye cambios ajenos. Crea el commit de merge con un mensaje claro y el trailer indicado en el paso 2.
 9. Vuelve a ejecutar el fetch del paso 3 y comprueba que `origin/develop` no avanzó desde el SHA base guardado. Si cambió, no empujes: informa de la nueva referencia y detente para repetir las revisiones sobre esa base.
 10. Empuja el commit de merge con `git push origin HEAD:refs/heads/develop`, sin fuerza. Si el push falla, conserva el worktree temporal y comunica el error. Si funciona, vuelve a actualizar `origin/develop` y verifica que el commit de merge sea ancestro de la referencia remota.

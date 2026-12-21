@@ -9,7 +9,7 @@
 
 ## Recursos actuales
 
-Todos los fotogramas son sprites PNG transparentes de 32 × 48 píxeles en esta carpeta:
+Todos los fotogramas son sprites PNG transparentes de 32 × 48 píxeles ubicados en `../Resources/PlayerSprites/`:
 
 - `GamerPlayerIdle.png`: pose quieta.
 - `GamerPlayerWalk_0.png` a `GamerPlayerWalk_3.png`: cuatro fotogramas de movimiento, en orden numérico.
