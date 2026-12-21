@@ -12,6 +12,6 @@ Invócala en Copilot con `/build-and-play`. Compila la versión más reciente de
 2. Ejecuta `build-and-play.sh`, incluido junto a este archivo, con `sh` y pasa la raíz como argumento. El script valida el repositorio, descarga `origin/develop`, crea un worktree temporal detached y añade allí un lanzador de prueba temporal.
 3. El script comprueba la compilación con la versión de Unity indicada en `ProjectSettings/ProjectVersion.txt`.
 4. Si la compilación o la carga de cualquiera de los nueve sprites falla, informa del código de salida, los errores relevantes y la ruta del log. No abras Unity en Play Mode.
-5. Si pasa la validación, el script abre Unity con `Level1` y espera hasta 300 segundos la señal `BuildAndPlay entered Play Mode.`. Si no aparece o la escena no se abre, informa del error y conserva el worktree. Solo tras confirmar Play Mode informa del SHA de `develop` y la ruta del worktree de prueba.
+5. Si pasa la validación, el script abre Unity con `Level1` y espera hasta 300 segundos la señal `BuildAndPlay entered Play Mode.`. Si no aparece, la escena no se abre o se registra un error de sprites, informa del error y conserva el worktree. Solo tras confirmar Play Mode informa del SHA de `develop` y la ruta del worktree de prueba.
 
 El worktree temporal queda intacto para que Unity pueda seguir abierto y para no perder cambios que el usuario haga allí. No lo elimines ni modifiques la rama actual. Esta comprobación compila/importa el proyecto en el Editor; no genera un ejecutable standalone.

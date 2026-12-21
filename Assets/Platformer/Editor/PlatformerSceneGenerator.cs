@@ -1184,7 +1184,28 @@ internal static class PlatformerSceneGenerator
             }
         }
 
-        EditorBuildSettings.scenes = scenes.ToArray();
+        EditorBuildSettingsScene[] configuredScenes = scenes.ToArray();
+        EditorBuildSettingsScene[] currentScenes = EditorBuildSettings.scenes;
+        if (currentScenes.Length == configuredScenes.Length)
+        {
+            bool matches = true;
+            for (int i = 0; i < currentScenes.Length; i++)
+            {
+                if (currentScenes[i].path != configuredScenes[i].path ||
+                    currentScenes[i].enabled != configuredScenes[i].enabled)
+                {
+                    matches = false;
+                    break;
+                }
+            }
+
+            if (matches)
+            {
+                return;
+            }
+        }
+
+        EditorBuildSettings.scenes = configuredScenes;
     }
 
     private static bool AssetFileExists(string assetPath)

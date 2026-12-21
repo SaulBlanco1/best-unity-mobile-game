@@ -36,7 +36,11 @@ if [ -e "$launcher_path" ]; then
     echo "Playtest worktree: $worktree_path" >&2
     exit 1
 fi
-cp "$skill_dir/BuildAndPlayLauncher.cs" "$launcher_path"
+if ! cp "$skill_dir/BuildAndPlayLauncher.cs" "$launcher_path"; then
+    echo "Could not install the playtest launcher: $launcher_path" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
 
 level_scene_path="$worktree_path/Assets/Platformer/Scenes/Level1.unity"
 if [ ! -f "$level_scene_path" ]; then
@@ -135,8 +139,8 @@ fi
 playmode_started=0
 elapsed=0
 while [ "$elapsed" -lt 300 ]; do
-    if grep -Eq 'Could not find the platformer test scene|Could not open the platformer test scene' "$gui_log"; then
-        echo "Unity could not open Level1; inspect $gui_log" >&2
+    if grep -Eq 'Could not find the platformer test scene|Could not open the platformer test scene|Missing player idle sprite|Missing player animation sprite' "$gui_log"; then
+        echo "Unity could not start a valid Level1 playtest; inspect $gui_log" >&2
         echo "Playtest worktree: $worktree_path" >&2
         exit 1
     fi
