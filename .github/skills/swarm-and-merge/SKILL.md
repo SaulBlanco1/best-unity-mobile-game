@@ -73,9 +73,21 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
      echo "Unity validation failed; inspect $compile_log" >&2
      exit 1
    fi
+
+   tracked_changes="$(git -C "$validation_worktree" diff --name-only)"
+   unexpected_changes=""
+   if [ -n "$tracked_changes" ]; then
+     unexpected_changes="$(printf '%s\n' "$tracked_changes" | grep -Ev '^(\.vscode/settings\.json|Assembly-CSharp(-Editor)?\.csproj|Logs/|Temp/|UserSettings/)' || true)"
+   fi
+   untracked_changes="$(git -C "$validation_worktree" ls-files --others --exclude-standard)"
+   if [ -n "$unexpected_changes" ] || [ -n "$untracked_changes" ]; then
+     echo "Unity changed project files outside generated settings/logs/temp files:" >&2
+     printf '%s\n%s\n' "$unexpected_changes" "$untracked_changes" >&2
+     exit 1
+   fi
    ```
 
-   Exige código de salida cero y ausencia en el log de `error CS...`, `Script compilation failed` o `Compilation failed`. Si Unity de esa versión no está disponible, la compilación falla o aparecen esos errores, detente y conserva ambos worktrees para inspección. La validación usa el árbol exacto que se mergeará sin permitir que Unity altere el índice candidato; `/build-and-play` prueba `origin/develop` y no la sustituye. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
+   Exige código de salida cero, ausencia en el log de errores de compilación y que Unity solo haya modificado `.vscode/settings.json`, `Assembly-CSharp*.csproj`, `Logs/`, `Temp/` o `UserSettings/`. Si Unity de esa versión no está disponible, la compilación falla, aparecen errores o cambia cualquier otro archivo —incluidos recursos y escenas—, detente y conserva ambos worktrees para inspección. La validación usa el árbol exacto que se mergeará sin permitir que Unity altere el índice candidato; `/build-and-play` prueba `origin/develop` y no la sustituye. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
 8. Antes de confirmar, comprueba que el árbol del índice coincide exactamente con el árbol de `$source_sha`: `git -C "$merge_worktree" write-tree` debe coincidir con `git -C "$repo_root" rev-parse "$source_sha^{tree}"`. Si difieren, detente y conserva el worktree. Ejecuta `git -C "$merge_worktree" diff --cached --check`, confirma el merge desde ese worktree con el trailer indicado en el paso 2 y guarda `merge_sha="$(git -C "$merge_worktree" rev-parse HEAD)"`. Comprueba con `git -C "$merge_worktree" rev-parse "$merge_sha^1"` y `git -C "$merge_worktree" rev-parse "$merge_sha^2"` que sus padres son, respectivamente, `$base_sha` y `$source_sha`; si no, no empujes.
 9. Ejecuta `git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop` y comprueba que `origin/develop` sigue en `$base_sha`. Si cambió, no empujes: informa de la nueva referencia y detente para repetir las revisiones sobre esa base.
 10. Empuja explícitamente el SHA validado desde el worktree temporal con `git -C "$merge_worktree" push origin "$merge_sha:refs/heads/develop"`; nunca uses `HEAD` del worktree del usuario. Si el push falla, conserva el worktree temporal y comunica el error. Si funciona, actualiza `origin/develop` con el fetch del paso 9 y verifica con `git -C "$repo_root" merge-base --is-ancestor "$merge_sha" origin/develop` que el commit remoto de merge quedó publicado.
