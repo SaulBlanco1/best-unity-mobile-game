@@ -82,7 +82,7 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
    if [ "$compile_status" -ne 0 ] ||
       grep -Eq 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite|Level1 scene validation failed' "$compile_log" ||
       ! grep -Fq 'Validated all nine player animation sprites.' "$compile_log" ||
-      !grep -Fq 'Validated Level1 castle entrance, background, floor, aligned sewer-grate sprites, five moving lava hazards, and 16 smoking sewer vents.' "$compile_log"; then
+      ! grep -Fq 'Validated Level1 castle entrance, background, floor, aligned sewer-grate sprites, five moving lava hazards, and 16 smoking sewer vents.' "$compile_log"; then
      echo "Unity validation failed; inspect $compile_log" >&2
      exit 1
    fi
