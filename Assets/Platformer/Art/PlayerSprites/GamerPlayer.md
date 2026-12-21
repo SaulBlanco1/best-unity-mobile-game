@@ -9,10 +9,16 @@
 
 ## Recursos actuales
 
-Todos los fotogramas son sprites PNG transparentes de 32 × 48 píxeles ubicados en `../Resources/PlayerSprites/`:
+Todos los fotogramas son sprites PNG RGBA transparentes de 32 × 48 píxeles ubicados en `../Resources/PlayerSprites/`:
 
 - `GamerPlayerIdle.png`: pose quieta.
 - `GamerPlayerWalk_0.png` a `GamerPlayerWalk_3.png`: cuatro fotogramas de movimiento, en orden numérico.
 - `GamerPlayerJump_0.png` a `GamerPlayerJump_3.png`: cuatro fotogramas de salto, en orden numérico.
 
-Unity importa los sprites con filtrado Point. `PlatformerPlayerController` selecciona los fotogramas según el estado del jugador. Mantén los rasgos indicados en todas las poses. La petición original no especificó colores exactos, detalles faciales ni la temporización de la animación.
+`PlatformerPlayerController` selecciona los fotogramas según el estado del jugador; los sufijos numéricos indican el orden de cada secuencia.
+
+## Importación
+
+Los nueve archivos usan tipo Sprite (Single), PPU 32, pivote centrado (0.5, 0.5), filtrado Point, alfa transparente, sin mipmaps y sin compresión. Las dimensiones, opciones de importación y transparencia son iguales en los nueve `.meta`.
+
+No hay un generador de origen registrado para estos PNG; se mantienen como recursos versionados en el proyecto. La petición original no especificó colores exactos, detalles faciales ni la temporización de la animación.

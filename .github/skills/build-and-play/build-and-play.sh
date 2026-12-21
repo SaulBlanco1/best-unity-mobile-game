@@ -93,11 +93,13 @@ fi
 mkdir -p "$worktree_path/Logs"
 compile_log="$worktree_path/Logs/BuildAndPlayCompile.log"
 set +e
-"$unity_bin" -batchmode -nographics -quit -projectPath "$worktree_path" -logFile "$compile_log"
+"$unity_bin" -batchmode -nographics -quit -projectPath "$worktree_path" \
+    -executeMethod BuildAndPlayLauncher.ValidatePlayerSprites \
+    -logFile "$compile_log"
 compile_status=$?
 set -e
 
-compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed' "$compile_log" || true)"
+compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite' "$compile_log" || true)"
 if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ]; then
     echo "Unity compilation/import failed for origin/develop ($develop_commit)." >&2
     echo "Unity exit code: $compile_status" >&2
