@@ -22,6 +22,9 @@ internal static class PlatformerSceneGenerator
     private const string RockTilePath = EnvironmentPath + "/CastleRockTile.asset";
     private const string RockCapPath = EnvironmentPath + "/CastleRockCap.asset";
     private const string LavaPath = EnvironmentPath + "/CastleLava.asset";
+    private const string LavaFlowPath = EnvironmentPath + "/CastleLavaFlow.asset";
+    private const string SewerGratePath = EnvironmentPath + "/CastleSewerGrate.asset";
+    private const string SewerSmokePath = EnvironmentPath + "/CastleSewerSmoke.asset";
     private const string CastleWallPath = EnvironmentPath + "/CastleWall.asset";
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
@@ -34,6 +37,9 @@ internal static class PlatformerSceneGenerator
     private static Sprite rockTileSprite;
     private static Sprite rockCapSprite;
     private static Sprite lavaSprite;
+    private static Sprite lavaFlowSprite;
+    private static Sprite sewerGrateSprite;
+    private static Sprite sewerSmokeSprite;
     private static Sprite castleWallSprite;
 
     static PlatformerSceneGenerator()
@@ -202,12 +208,12 @@ internal static class PlatformerSceneGenerator
         ConfigureLavaPit(26.5f, 27.5f);
         ConfigureLavaPit(34.5f, 36.5f);
 
-        UpdateSpikeGroup(2.6f, 2.6f, 3);
-        UpdateSpikeGroup(7.5f, 7.5f, 2);
-        UpdateSpikeGroup(13.4f, 13.4f, 3);
-        UpdateSpikeGroup(21.3f, 21.3f, 3);
-        UpdateSpikeGroup(30.1f, 30.1f, 3);
-        UpdateSpikeGroup(36.4f, 38f, 2);
+        UpdateSewerVentGroup(2.6f, 2.6f, 3);
+        UpdateSewerVentGroup(7.5f, 7.5f, 2);
+        UpdateSewerVentGroup(13.4f, 13.4f, 3);
+        UpdateSewerVentGroup(21.3f, 21.3f, 3);
+        UpdateSewerVentGroup(30.1f, 30.1f, 3);
+        UpdateSewerVentGroup(36.4f, 38f, 2);
 
         Text levelTitle = GameObject.Find("Level Title")?.GetComponent<Text>();
         if (levelTitle != null)
@@ -293,30 +299,165 @@ internal static class PlatformerSceneGenerator
         {
             lava.AddComponent<LavaHazard>();
         }
+
+        ConfigureLavaFlowLayer(lava);
     }
 
-    private static void UpdateSpikeGroup(float originalStartX, float currentStartX, int count)
+    private static void ConfigureLavaFlowLayer(GameObject lava)
+    {
+        Transform flowTransform = lava.transform.Find("Lava Flow");
+        GameObject flow = flowTransform == null ? new GameObject("Lava Flow") : flowTransform.gameObject;
+        if (flowTransform == null)
+        {
+            flow.transform.SetParent(lava.transform, false);
+        }
+
+        flow.transform.localPosition = Vector3.zero;
+        flow.transform.localScale = Vector3.one;
+        SpriteRenderer renderer = flow.GetComponent<SpriteRenderer>();
+        if (renderer == null)
+        {
+            renderer = flow.AddComponent<SpriteRenderer>();
+        }
+
+        renderer.sprite = lavaFlowSprite;
+        renderer.color = Color.white;
+        renderer.sortingOrder = 3;
+        renderer.drawMode = SpriteDrawMode.Simple;
+    }
+
+    private static void UpdateSewerVentGroup(float originalStartX, float currentStartX, int count)
     {
         for (int i = 0; i < count; i++)
         {
-            string originalName = $"Spike {FormatCoordinateForName(originalStartX)}-{i + 1}";
-            string currentName = $"Spike {FormatCoordinateForName(currentStartX)}-{i + 1}";
-            GameObject spike = GameObject.Find(originalName) ?? GameObject.Find(currentName);
-            if (spike == null)
+            string originalSpikeName = $"Spike {FormatCoordinateForName(originalStartX)}-{i + 1}";
+            string currentSpikeName = $"Spike {FormatCoordinateForName(currentStartX)}-{i + 1}";
+            string ventName = $"Sewer Vent {FormatCoordinateForName(currentStartX)}-{i + 1}";
+            GameObject vent = GameObject.Find(ventName);
+            GameObject spike = GameObject.Find(originalSpikeName) ?? GameObject.Find(currentSpikeName);
+            if (vent == null && spike == null)
             {
-                throw new InvalidOperationException($"Could not find the spike '{originalName}' in Level1.");
+                throw new InvalidOperationException(
+                    $"Could not find either the old spike '{originalSpikeName}' or its sewer vent '{ventName}' in Level1.");
             }
 
-            Vector3 position = spike.transform.position;
-            position.x = currentStartX + i * 0.72f;
-            spike.transform.position = position;
-            spike.name = currentName;
-
-            SpriteRenderer renderer = spike.GetComponent<SpriteRenderer>();
-            if (renderer != null)
+            if (spike != null)
             {
-                renderer.color = new Color(0.68f, 0.7f, 0.76f);
+                UnityEngine.Object.DestroyImmediate(spike);
             }
+
+            if (vent == null)
+            {
+                vent = new GameObject(ventName);
+            }
+
+            ConfigureSewerVent(vent, new Vector2(currentStartX + i * 0.72f, -3.07f));
+        }
+    }
+
+    private static void CreateSewerVentGroup(float startX, float y, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            GameObject vent = new GameObject($"Sewer Vent {FormatCoordinateForName(startX)}-{i + 1}");
+            ConfigureSewerVent(vent, new Vector2(startX + i * 0.72f, y));
+        }
+    }
+
+    private static void ConfigureSewerVent(GameObject vent, Vector2 position)
+    {
+        vent.transform.position = new Vector3(position.x, position.y, 0f);
+        vent.transform.localScale = Vector3.one;
+
+        ParticleSystem oldSmoke = vent.GetComponent<ParticleSystem>();
+        if (oldSmoke != null)
+        {
+            UnityEngine.Object.DestroyImmediate(oldSmoke);
+        }
+
+        ParticleSystemRenderer oldParticleRenderer = vent.GetComponent<ParticleSystemRenderer>();
+        if (oldParticleRenderer != null)
+        {
+            UnityEngine.Object.DestroyImmediate(oldParticleRenderer);
+        }
+
+        SpriteRenderer oldRenderer = vent.GetComponent<SpriteRenderer>();
+        if (oldRenderer != null)
+        {
+            UnityEngine.Object.DestroyImmediate(oldRenderer);
+        }
+
+        Transform grateTransform = vent.transform.Find("Sewer Grate");
+        GameObject grate = grateTransform == null ? new GameObject("Sewer Grate") : grateTransform.gameObject;
+        if (grateTransform == null)
+        {
+            grate.transform.SetParent(vent.transform, false);
+        }
+
+        grate.transform.localPosition = Vector3.zero;
+        grate.transform.localScale = new Vector3(0.72f, 0.55f, 1f);
+        SpriteRenderer grateRenderer = grate.GetComponent<SpriteRenderer>();
+        if (grateRenderer == null)
+        {
+            grateRenderer = grate.AddComponent<SpriteRenderer>();
+        }
+
+        grateRenderer.sprite = sewerGrateSprite;
+        grateRenderer.color = Color.white;
+        grateRenderer.sortingOrder = 3;
+        grateRenderer.drawMode = SpriteDrawMode.Simple;
+
+        BoxCollider2D collider = vent.GetComponent<BoxCollider2D>();
+        if (collider == null)
+        {
+            collider = vent.AddComponent<BoxCollider2D>();
+        }
+
+        collider.isTrigger = true;
+        collider.offset = new Vector2(0f, 0.32f);
+        collider.size = new Vector2(0.72f, 0.72f);
+
+        if (vent.GetComponent<SewerVentHazard>() == null)
+        {
+            vent.AddComponent<SewerVentHazard>();
+        }
+
+        ConfigureVentSmoke(vent);
+    }
+
+    private static void ConfigureVentSmoke(GameObject vent)
+    {
+        Transform smokeTransform = vent.transform.Find("Smoke Puffs");
+        GameObject smoke = smokeTransform == null ? new GameObject("Smoke Puffs") : smokeTransform.gameObject;
+        if (smokeTransform == null)
+        {
+            smoke.transform.SetParent(vent.transform, false);
+        }
+
+        smoke.transform.localPosition = Vector3.zero;
+        smoke.transform.localScale = Vector3.one;
+        for (int i = 0; i < 3; i++)
+        {
+            string puffName = $"Smoke Puff {i + 1}";
+            Transform puffTransform = smoke.transform.Find(puffName);
+            GameObject puff = puffTransform == null ? new GameObject(puffName) : puffTransform.gameObject;
+            if (puffTransform == null)
+            {
+                puff.transform.SetParent(smoke.transform, false);
+            }
+
+            puff.transform.localPosition = Vector3.zero;
+            puff.transform.localScale = Vector3.one;
+            SpriteRenderer renderer = puff.GetComponent<SpriteRenderer>();
+            if (renderer == null)
+            {
+                renderer = puff.AddComponent<SpriteRenderer>();
+            }
+
+            renderer.sprite = sewerSmokeSprite;
+            renderer.color = new Color(0.68f, 0.72f, 0.78f, 0f);
+            renderer.sortingOrder = 4;
+            renderer.drawMode = SpriteDrawMode.Simple;
         }
     }
 
@@ -457,10 +598,17 @@ internal static class PlatformerSceneGenerator
         rockTileSprite = EnsureGeneratedSprite(RockTilePath, "CastleRockTile", 32, 32, GenerateRockTilePixels());
         rockCapSprite = EnsureGeneratedSprite(RockCapPath, "CastleRockCap", 32, 8, GenerateRockCapPixels());
         lavaSprite = EnsureGeneratedSprite(LavaPath, "CastleLava", 32, 16, GenerateLavaPixels());
+        lavaFlowSprite = EnsureGeneratedSprite(
+            LavaFlowPath, "CastleLavaFlow", 16, 8, GenerateLavaFlowPixels());
+        sewerGrateSprite = EnsureGeneratedSprite(
+            SewerGratePath, "CastleSewerGrate", 32, 12, GenerateSewerGratePixels());
+        sewerSmokeSprite = EnsureGeneratedSprite(
+            SewerSmokePath, "CastleSewerSmoke", 32, 32, GenerateSewerSmokePixels());
         castleWallSprite = EnsureGeneratedSprite(
             CastleWallPath, "CastleWall", 256, 320, GenerateCastleWallPixels());
 
-        return rockTileSprite != null && rockCapSprite != null && lavaSprite != null && castleWallSprite != null;
+        return rockTileSprite != null && rockCapSprite != null && lavaSprite != null && lavaFlowSprite != null &&
+               sewerGrateSprite != null && sewerSmokeSprite != null && castleWallSprite != null;
     }
 
     private static Sprite EnsureGeneratedSprite(
@@ -640,6 +788,106 @@ internal static class PlatformerSceneGenerator
         return pixels;
     }
 
+    private static Color32[] GenerateLavaFlowPixels()
+    {
+        const int width = 16;
+        const int height = 8;
+        Color32[] pixels = new Color32[width * height];
+        Color32 bright = new Color32(255, 232, 123, 230);
+        Color32 glow = new Color32(255, 147, 48, 190);
+        Color32 trail = new Color32(240, 78, 35, 115);
+
+        for (int x = 0; x < width; x++)
+        {
+            int waveY = 4 + Mathf.RoundToInt(Mathf.Sin(x * Mathf.PI * 2f / width) * 1.2f);
+            if (x % 6 < 4)
+            {
+                pixels[waveY * width + x] = bright;
+                if (waveY > 0)
+                {
+                    pixels[(waveY - 1) * width + x] = glow;
+                }
+
+                if (waveY > 1 && x % 6 < 2)
+                {
+                    pixels[(waveY - 2) * width + x] = trail;
+                }
+            }
+        }
+
+        return pixels;
+    }
+
+    private static Color32[] GenerateSewerGratePixels()
+    {
+        const int width = 32;
+        const int height = 12;
+        Color32[] pixels = new Color32[width * height];
+        Color32 rim = new Color32(127, 132, 141, 255);
+        Color32 highlight = new Color32(181, 184, 187, 255);
+        Color32 bar = new Color32(93, 99, 108, 255);
+        Color32 opening = new Color32(30, 34, 41, 255);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                bool border = x == 0 || x == width - 1 || y == 0 || y == height - 1;
+                bool support = y == 4 || y == 8;
+                bool slat = x % 6 == 2 || x % 6 == 3;
+                Color32 color = border
+                    ? (y == height - 1 || x == 0 ? bar : rim)
+                    : support
+                        ? bar
+                        : slat
+                            ? (y == 2 ? highlight : rim)
+                            : opening;
+
+                if (!border && !support && slat && y == 9)
+                {
+                    color = bar;
+                }
+
+                pixels[y * width + x] = color;
+            }
+        }
+
+        return pixels;
+    }
+
+    private static Color32[] GenerateSewerSmokePixels()
+    {
+        const int width = 32;
+        const int height = 32;
+        Color32[] pixels = new Color32[width * height];
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                float leftLobe = 1f - Mathf.Sqrt(
+                    (x - 8f) * (x - 8f) / 81f + (y - 13f) * (y - 13f) / 100f);
+                float centerLobe = 1f - Mathf.Sqrt(
+                    (x - 16f) * (x - 16f) / 100f + (y - 19f) * (y - 19f) / 100f);
+                float rightLobe = 1f - Mathf.Sqrt(
+                    (x - 24f) * (x - 24f) / 81f + (y - 13f) * (y - 13f) / 100f);
+                float topLobe = 1f - Mathf.Sqrt(
+                    (x - 16f) * (x - 16f) / 64f + (y - 8f) * (y - 8f) / 64f);
+                float texture = (Mathf.Sin(x * 1.7f + y * 0.9f) + Mathf.Sin(x * 0.6f - y * 1.4f)) * 0.025f;
+                float coverage = Mathf.Max(Mathf.Max(leftLobe, centerLobe), Mathf.Max(rightLobe, topLobe)) + texture;
+                if (coverage <= 0f)
+                {
+                    continue;
+                }
+
+                byte alpha = (byte)Mathf.RoundToInt(Mathf.Clamp01(coverage * 1.8f) * 145f);
+                pixels[y * width + x] = new Color32(150, 156, 166, alpha);
+            }
+        }
+
+        return pixels;
+    }
+
     private static Color32[] GenerateCastleWallPixels()
     {
         const int width = 256;
@@ -793,12 +1041,12 @@ internal static class PlatformerSceneGenerator
         CreatePlatform("Raised Platform 4", 34.4f, -1.45f, 2.5f, 0.38f);
         CreatePlatform("Raised Platform 5", 40f, -1.9f, 3.2f, 0.38f);
 
-        CreateSpikeGroup(2.6f, -3.07f, 3);
-        CreateSpikeGroup(7.5f, -3.07f, 2);
-        CreateSpikeGroup(13.4f, -3.07f, 3);
-        CreateSpikeGroup(21.3f, -3.07f, 3);
-        CreateSpikeGroup(30.1f, -3.07f, 3);
-        CreateSpikeGroup(38f, -3.07f, 2);
+        CreateSewerVentGroup(2.6f, -3.07f, 3);
+        CreateSewerVentGroup(7.5f, -3.07f, 2);
+        CreateSewerVentGroup(13.4f, -3.07f, 3);
+        CreateSewerVentGroup(21.3f, -3.07f, 3);
+        CreateSewerVentGroup(30.1f, -3.07f, 3);
+        CreateSewerVentGroup(38f, -3.07f, 2);
 
         CreatePlayerAndGoal(camera);
         CreateLevelHud();
@@ -933,6 +1181,7 @@ internal static class PlatformerSceneGenerator
         collider.isTrigger = true;
         collider.size = new Vector2(width, 0.5f);
         lava.AddComponent<LavaHazard>();
+        ConfigureLavaFlowLayer(lava);
     }
 
     private static GameObject CreateSpriteObject(
