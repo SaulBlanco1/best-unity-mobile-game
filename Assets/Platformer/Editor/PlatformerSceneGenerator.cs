@@ -28,6 +28,7 @@ internal static class PlatformerSceneGenerator
     private const string CastleEntranceDoorPath = EnvironmentPath + "/CastleEntranceDoor.png";
     private const string CastleInteriorBackgroundPath = EnvironmentPath + "/CastleInteriorBackground.png";
     private const float SewerGrateVerticalScale = 0.73f;
+    private const float SewerVentPositionY = -3.07f;
     private const string PlayerSpritePath = RootPath + "/Art/Resources/PlayerSprites/GamerPlayerIdle.png";
     private const string MusicAssetPath = "Assets/SourceFiles/SoundFX/Music_Ethereal.ogg";
     private const string CreateScenesMenuPath = "Tools/Plataformas 2D/Crear escenas del juego";
@@ -272,12 +273,6 @@ internal static class PlatformerSceneGenerator
         doorRenderer.drawMode = SpriteDrawMode.Simple;
     }
 
-    private static float SewerGrateCenterY
-    {
-        get => StartingGroundRenderer.bounds.max.y +
-               sewerGrateSprite.bounds.extents.y * SewerGrateVerticalScale;
-    }
-
     private static SpriteRenderer StartingGroundRenderer
     {
         get
@@ -423,7 +418,7 @@ internal static class PlatformerSceneGenerator
                 vent = new GameObject(ventName);
             }
 
-            ConfigureSewerVent(vent, new Vector2(currentStartX + i * 0.72f, SewerGrateCenterY));
+            ConfigureSewerVent(vent, new Vector2(currentStartX + i * 0.72f, SewerVentPositionY));
         }
     }
 
@@ -466,8 +461,11 @@ internal static class PlatformerSceneGenerator
             grate.transform.SetParent(vent.transform, false);
         }
 
-        grate.transform.localPosition = Vector3.zero;
         grate.transform.localScale = new Vector3(0.72f, SewerGrateVerticalScale, 1f);
+        float grateCenterY = StartingGroundRenderer.bounds.max.y -
+                             sewerGrateSprite.bounds.extents.y * SewerGrateVerticalScale;
+        grate.transform.localPosition =
+            new Vector3(0f, grateCenterY - vent.transform.position.y, 0f);
         SpriteRenderer grateRenderer = grate.GetComponent<SpriteRenderer>();
         if (grateRenderer == null)
         {
@@ -1015,12 +1013,12 @@ internal static class PlatformerSceneGenerator
         CreatePlatform("Raised Platform 4", 34.4f, -1.45f, 2.5f, 0.38f);
         CreatePlatform("Raised Platform 5", 40f, -1.9f, 3.2f, 0.38f);
 
-        CreateSewerVentGroup(2.6f, SewerGrateCenterY, 3);
-        CreateSewerVentGroup(7.5f, SewerGrateCenterY, 2);
-        CreateSewerVentGroup(13.4f, SewerGrateCenterY, 3);
-        CreateSewerVentGroup(21.3f, SewerGrateCenterY, 3);
-        CreateSewerVentGroup(30.1f, SewerGrateCenterY, 3);
-        CreateSewerVentGroup(38f, SewerGrateCenterY, 2);
+        CreateSewerVentGroup(2.6f, SewerVentPositionY, 3);
+        CreateSewerVentGroup(7.5f, SewerVentPositionY, 2);
+        CreateSewerVentGroup(13.4f, SewerVentPositionY, 3);
+        CreateSewerVentGroup(21.3f, SewerVentPositionY, 3);
+        CreateSewerVentGroup(30.1f, SewerVentPositionY, 3);
+        CreateSewerVentGroup(38f, SewerVentPositionY, 2);
 
         CreatePlayerAndGoal(camera);
         ConfigureCastleEntrance();

@@ -241,11 +241,11 @@ public static class PlayerSpriteResourceValidator
                     }
                     else if (startingGroundRenderer != null &&
                              Mathf.Abs(
-                                 ventRenderer.bounds.min.y - startingGroundRenderer.bounds.max.y) >
+                                 ventRenderer.bounds.max.y - startingGroundRenderer.bounds.max.y) >
                              SewerGrateAlignmentTolerance)
                     {
                         Debug.LogError(
-                            $"Level1 scene validation failed: '{gameObject.name}' sewer grate is not flush with the ground.");
+                            $"Level1 scene validation failed: '{gameObject.name}' sewer grate top is not flush with the ground surface.");
                         isValid = false;
                     }
 
