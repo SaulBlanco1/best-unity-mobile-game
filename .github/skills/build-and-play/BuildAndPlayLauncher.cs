@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 public static class BuildAndPlayLauncher
 {
     private const string LevelPath = "Assets/Platformer/Scenes/Level1.unity";
-    // This copied launcher must validate develop before the project-side validator is available there.
+    // Keep the playtest entry point in the isolated worktree instead of the active source tree.
     private static readonly string[] PlayerSpriteResources =
     {
         "PlayerSprites/GamerPlayerIdle",

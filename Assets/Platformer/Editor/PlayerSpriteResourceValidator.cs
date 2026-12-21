@@ -8,6 +8,7 @@ public static class PlayerSpriteResourceValidator
 {
     private const string LevelScenePath = "Assets/Platformer/Scenes/Level1.unity";
     private const int ExpectedLavaPitCount = 5;
+    private const int ExpectedSewerVentCount = 16;
 
     private static readonly string[] ResourcePaths =
     {
@@ -62,6 +63,7 @@ public static class PlayerSpriteResourceValidator
 
         bool isValid = true;
         int lavaPitCount = 0;
+        int sewerVentCount = 0;
         foreach (GameObject root in levelScene.GetRootGameObjects())
         {
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
@@ -77,6 +79,66 @@ public static class PlayerSpriteResourceValidator
 
                 if (!gameObject.name.StartsWith("Lava Pit ", StringComparison.Ordinal))
                 {
+                    if (gameObject.name.StartsWith("Spike ", StringComparison.Ordinal))
+                    {
+                        Debug.LogError(
+                            $"Level1 scene validation failed: obsolete spike '{gameObject.name}' remains.");
+                        isValid = false;
+                    }
+
+                    if (!gameObject.name.StartsWith("Sewer Vent ", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    sewerVentCount++;
+                    BoxCollider2D ventCollider = gameObject.GetComponent<BoxCollider2D>();
+                    if (ventCollider == null || !ventCollider.isTrigger)
+                    {
+                        Debug.LogError(
+                            $"Level1 scene validation failed: '{gameObject.name}' needs a trigger BoxCollider2D.");
+                        isValid = false;
+                    }
+
+                    if (gameObject.GetComponent<SewerVentHazard>() == null)
+                    {
+                        Debug.LogError(
+                            $"Level1 scene validation failed: '{gameObject.name}' is missing SewerVentHazard.");
+                        isValid = false;
+                    }
+
+                    Transform grate = gameObject.transform.Find("Sewer Grate");
+                    SpriteRenderer ventRenderer = grate == null ? null : grate.GetComponent<SpriteRenderer>();
+                    if (ventRenderer == null || ventRenderer.sprite == null)
+                    {
+                        Debug.LogError(
+                            $"Level1 scene validation failed: '{gameObject.name}' is missing its grate sprite.");
+                        isValid = false;
+                    }
+
+                    Transform smoke = gameObject.transform.Find("Smoke Puffs");
+                    SpriteRenderer[] smokePuffs = smoke == null
+                        ? Array.Empty<SpriteRenderer>()
+                        : smoke.GetComponentsInChildren<SpriteRenderer>(true);
+                    if (smokePuffs.Length != 3)
+                    {
+                        Debug.LogError(
+                            $"Level1 scene validation failed: '{gameObject.name}' needs three rising smoke sprites.");
+                        isValid = false;
+                    }
+
+                    foreach (SpriteRenderer smokePuff in smokePuffs)
+                    {
+                        if (smokePuff.sprite != null)
+                        {
+                            continue;
+                        }
+
+                        Debug.LogError(
+                            $"Level1 scene validation failed: '{gameObject.name}' has a smoke puff without a sprite.");
+                        isValid = false;
+                    }
+
                     continue;
                 }
 
@@ -103,6 +165,15 @@ public static class PlayerSpriteResourceValidator
                         $"Level1 scene validation failed: '{gameObject.name}' is missing its sprite.");
                     isValid = false;
                 }
+
+                Transform flow = gameObject.transform.Find("Lava Flow");
+                SpriteRenderer flowRenderer = flow == null ? null : flow.GetComponent<SpriteRenderer>();
+                if (flowRenderer == null || flowRenderer.sprite == null)
+                {
+                    Debug.LogError(
+                        $"Level1 scene validation failed: '{gameObject.name}' is missing its animated lava layer.");
+                    isValid = false;
+                }
             }
         }
 
@@ -113,9 +184,16 @@ public static class PlayerSpriteResourceValidator
             isValid = false;
         }
 
+        if (sewerVentCount != ExpectedSewerVentCount)
+        {
+            Debug.LogError(
+                $"Level1 scene validation failed: expected {ExpectedSewerVentCount} sewer vents, found {sewerVentCount}.");
+            isValid = false;
+        }
+
         if (isValid)
         {
-            Debug.Log("Validated Level1 scene references and five lava hazards.");
+            Debug.Log("Validated Level1 scene references, five moving lava hazards, and 16 smoking sewer vents.");
         }
 
         return isValid;

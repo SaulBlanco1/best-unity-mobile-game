@@ -15,24 +15,28 @@ case "$origin_url" in
     https://github.com/SaulBlanco1/best-unity-mobile-game|https://github.com/SaulBlanco1/best-unity-mobile-game.git|git@github.com:SaulBlanco1/best-unity-mobile-game.git|ssh://git@github.com/SaulBlanco1/best-unity-mobile-game.git)
         ;;
     *)
-        echo "Unexpected origin URL for the Unity develop playtest: $origin_url" >&2
+        echo "Unexpected origin URL for the Unity playtest: $origin_url" >&2
         exit 1
         ;;
 esac
 
-git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop
-develop_commit="$(git -C "$repo_root" rev-parse origin/develop)"
+source_branch="$(git -C "$repo_root" branch --show-current)"
+if [ -z "$source_branch" ]; then
+    echo "BuildAndPlay must be run from a named branch, not detached HEAD." >&2
+    exit 1
+fi
+source_commit="$(git -C "$repo_root" rev-parse HEAD)"
 
 temporary_root="${TMPDIR:-/tmp}"
 worktree_path="$(mktemp -d "${temporary_root%/}/build-and-play.XXXXXX")"
-if ! git -C "$repo_root" worktree add --detach "$worktree_path" "$develop_commit"; then
-    echo "Could not create an isolated worktree for origin/develop at $worktree_path" >&2
+if ! git -C "$repo_root" worktree add --detach "$worktree_path" "$source_commit"; then
+    echo "Could not create an isolated worktree for $source_branch at $worktree_path" >&2
     exit 1
 fi
 
 launcher_path="$worktree_path/Assets/Platformer/Editor/BuildAndPlayLauncher.cs"
 if [ -e "$launcher_path" ]; then
-    echo "A playtest launcher already exists in the develop worktree: $launcher_path" >&2
+    echo "A playtest launcher already exists in the test worktree: $launcher_path" >&2
     echo "Playtest worktree: $worktree_path" >&2
     exit 1
 fi
@@ -124,7 +128,7 @@ set -e
 compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite' "$compile_log" || true)"
 compile_success="$(grep -F 'Validated all nine player animation sprites.' "$compile_log" || true)"
 if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ] || [ -z "$compile_success" ]; then
-    echo "Unity compilation/import failed for origin/develop ($develop_commit)." >&2
+    echo "Unity compilation/import failed for $source_branch ($source_commit)." >&2
     echo "Unity exit code: $compile_status" >&2
     if [ -n "$compile_errors" ]; then
         printf '%s\n' "$compile_errors" >&2
@@ -187,7 +191,7 @@ if [ -f "$gui_log" ] && grep -Eq "$playtest_error_pattern" "$gui_log"; then
     exit 1
 fi
 
-printf 'BuildAndPlay opened origin/develop at %s\n' "$develop_commit"
+printf 'BuildAndPlay opened %s at %s\n' "$source_branch" "$source_commit"
 printf 'Playtest worktree: %s\n' "$worktree_path"
 printf 'Compile log: %s\n' "$compile_log"
 printf 'Play Mode log: %s\n' "$gui_log"
