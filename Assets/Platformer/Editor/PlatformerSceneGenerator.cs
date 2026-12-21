@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -263,7 +264,7 @@ internal static class PlatformerSceneGenerator
 
     private static void ConfigureLavaPit(float leftX, float rightX)
     {
-        string pitName = $"Lava Pit {leftX:0}";
+        string pitName = $"Lava Pit {FormatCoordinateForName(leftX)}";
         float width = rightX - leftX;
         Vector2 center = new Vector2((leftX + rightX) * 0.5f, -4.4f);
         GameObject lava = GameObject.Find(pitName);
@@ -298,8 +299,8 @@ internal static class PlatformerSceneGenerator
     {
         for (int i = 0; i < count; i++)
         {
-            string originalName = $"Spike {originalStartX:0}-{i + 1}";
-            string currentName = $"Spike {currentStartX:0}-{i + 1}";
+            string originalName = $"Spike {FormatCoordinateForName(originalStartX)}-{i + 1}";
+            string currentName = $"Spike {FormatCoordinateForName(currentStartX)}-{i + 1}";
             GameObject spike = GameObject.Find(originalName) ?? GameObject.Find(currentName);
             if (spike == null)
             {
@@ -317,6 +318,14 @@ internal static class PlatformerSceneGenerator
                 renderer.color = new Color(0.68f, 0.7f, 0.76f);
             }
         }
+    }
+
+    private static string FormatCoordinateForName(float coordinate)
+    {
+        int roundedCoordinate = coordinate < 0f
+            ? Mathf.CeilToInt(coordinate - 0.5f)
+            : Mathf.FloorToInt(coordinate + 0.5f);
+        return roundedCoordinate.ToString(CultureInfo.InvariantCulture);
     }
 
     private static void CreateMissingScenes()
@@ -877,7 +886,8 @@ internal static class PlatformerSceneGenerator
         for (int i = 0; i < count; i++)
         {
             float x = startX + i * 0.72f;
-            GameObject spike = CreateSpriteObject($"Spike {startX:0}-{i + 1}", new Vector2(x, y),
+            GameObject spike = CreateSpriteObject(
+                $"Spike {FormatCoordinateForName(startX)}-{i + 1}", new Vector2(x, y),
                 new Vector2(0.72f, 0.72f), new Color(0.68f, 0.7f, 0.76f), spikeSprite, 3);
             PolygonCollider2D collider = spike.AddComponent<PolygonCollider2D>();
             collider.isTrigger = true;
@@ -913,7 +923,7 @@ internal static class PlatformerSceneGenerator
         float width = rightX - leftX;
         Vector2 center = new Vector2((leftX + rightX) * 0.5f, -4.4f);
         GameObject lava = CreateTiledSpriteObject(
-            $"Lava Pit {leftX:0}",
+            $"Lava Pit {FormatCoordinateForName(leftX)}",
             center,
             new Vector2(width, 0.45f),
             Color.white,

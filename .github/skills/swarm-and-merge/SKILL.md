@@ -61,18 +61,28 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
      exit 1
    fi
 
+   if ! unity_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$unity_app/Contents/Info.plist")"; then
+     echo "Could not read the Unity Editor version from $unity_app/Contents/Info.plist." >&2
+     exit 1
+   fi
+   if [ "$unity_version" != "$project_version" ]; then
+     echo "Unity version mismatch: project requires $project_version, but $unity_app reports $unity_version." >&2
+     exit 1
+   fi
+
    mkdir -p "$validation_worktree/Logs"
    compile_log="$validation_worktree/Logs/SwarmAndMergeUnityCompile.log"
    set +e
    "$unity_bin" -batchmode -nographics -quit \
      -projectPath "$validation_worktree" \
-     -executeMethod PlayerSpriteResourceValidator.Validate \
+     -executeMethod PlayerSpriteResourceValidator.ValidateLevelGeneration \
      -logFile "$compile_log"
    compile_status=$?
    set -e
    if [ "$compile_status" -ne 0 ] ||
-      grep -Eq 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite' "$compile_log" ||
-      ! grep -Fq 'Validated all nine player animation sprites.' "$compile_log"; then
+      grep -Eq 'error CS[0-9]+|Script compilation failed|Compilation failed|Missing player animation sprite|Level1 scene validation failed' "$compile_log" ||
+      ! grep -Fq 'Validated all nine player animation sprites.' "$compile_log" ||
+      ! grep -Fq 'Validated Level1 scene references and five lava hazards.' "$compile_log"; then
      echo "Unity validation failed; inspect $compile_log" >&2
      exit 1
    fi
@@ -90,10 +100,10 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
    fi
    ```
 
-   Exige código de salida cero, la línea `Validated all nine player animation sprites.` en el log y ausencia de errores de compilación o sprites. Permite únicamente los cambios generados en `.vscode/settings.json`, `Assembly-CSharp*.csproj`, `Logs/`, `Temp/` o `UserSettings/`. Si Unity de esa versión no está disponible, falta un sprite, aparece un error o cambia cualquier otro archivo —incluidos recursos y escenas—, detente y conserva ambos worktrees para inspección. La validación usa el árbol exacto que se mergeará sin permitir que Unity altere el índice candidato; `/build-and-play` prueba `origin/develop` y no la sustituye. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
+   Exige la versión exacta de Unity declarada por el proyecto, código de salida cero, los marcadores `Validated all nine player animation sprites.` y `Validated Level1 scene references and five lava hazards.` en el log, y ausencia de errores de compilación, sprites, scripts o escena. La validación ejecuta el regenerador de `Level1`, recarga la escena, revisa scripts faltantes y confirma que cada uno de los cinco fosos tenga sprite, `LavaHazard` y un `BoxCollider2D` configurado como trigger. Permite únicamente los cambios generados en `.vscode/settings.json`, `Assembly-CSharp*.csproj`, `Logs/`, `Temp/` o `UserSettings/`. Si Unity de esa versión no está disponible, falta un sprite o componente, aparece un error o cambia cualquier otro archivo —incluidos recursos y escenas—, detente y conserva ambos worktrees para inspección. La validación usa el árbol exacto que se mergeará sin permitir que Unity altere el índice candidato; `/build-and-play` prueba `origin/develop` y no la sustituye. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
 8. Antes de confirmar, comprueba que el árbol del índice coincide exactamente con el árbol de `$source_sha`: `git -C "$merge_worktree" write-tree` debe coincidir con `git -C "$repo_root" rev-parse "$source_sha^{tree}"`. Si difieren, detente y conserva el worktree. Ejecuta `git -C "$merge_worktree" diff --cached --check`, confirma el merge desde ese worktree con el trailer indicado en el paso 2 y guarda `merge_sha="$(git -C "$merge_worktree" rev-parse HEAD)"`. Comprueba con `git -C "$merge_worktree" rev-parse "$merge_sha^1"` y `git -C "$merge_worktree" rev-parse "$merge_sha^2"` que sus padres son, respectivamente, `$base_sha` y `$source_sha`; si no, no empujes.
 9. Ejecuta `git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop` y comprueba que `origin/develop` sigue en `$base_sha`. Si cambió, no empujes: informa de la nueva referencia y detente para repetir las revisiones sobre esa base.
-10. Empuja explícitamente el SHA validado desde el worktree temporal con `git -C "$merge_worktree" push origin "$merge_sha:refs/heads/develop"`; nunca uses `HEAD` del worktree del usuario. Si el push falla, conserva el worktree temporal y comunica el error. Si funciona, actualiza `origin/develop` con el fetch del paso 9 y verifica con `git -C "$repo_root" merge-base --is-ancestor "$merge_sha" origin/develop` que el commit remoto de merge quedó publicado.
+10. Empuja explícitamente el SHA validado desde el worktree temporal con `git -C "$merge_worktree" push origin "$merge_sha:refs/heads/develop"`; nunca uses `HEAD` del worktree del usuario. Si el push falla, conserva el worktree temporal y comunica el error. Si funciona, vuelve a ejecutar `git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop` y verifica con `git -C "$repo_root" merge-base --is-ancestor "$merge_sha" origin/develop` que el commit remoto de merge quedó publicado.
 11. Solo tras verificar el push, retira ambos worktrees con `git -C "$repo_root" worktree remove --force "$validation_worktree"` y `git -C "$repo_root" worktree remove --force "$merge_worktree"`, y elimina `$merge_root` si queda vacío. Si el merge o el push no se completan, conserva ambos worktrees y proporciona sus rutas.
 
 Al terminar, informa de la rama de origen, los commits integrados, el SHA del merge, las revisiones y comprobaciones realizadas, y si `origin/develop` quedó actualizado.

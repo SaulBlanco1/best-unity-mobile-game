@@ -96,6 +96,17 @@ if [ ! -x "$unity_bin" ] || [ ! -d "$unity_app" ]; then
     exit 1
 fi
 
+if ! unity_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$unity_app/Contents/Info.plist")"; then
+    echo "Could not read the Unity Editor version from $unity_app/Contents/Info.plist." >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+if [ "$unity_version" != "$project_version" ]; then
+    echo "Unity version mismatch: project requires $project_version, but $unity_app reports $unity_version." >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
 if ! command -v open >/dev/null 2>&1; then
     echo "The macOS 'open' command is required to launch Unity interactively." >&2
     exit 1
@@ -138,13 +149,14 @@ fi
 
 playmode_started=0
 elapsed=0
+playtest_error_pattern='Could not find the platformer test scene|Could not open the platformer test scene|Missing player idle sprite|Missing player animation sprite'
 while [ "$elapsed" -lt 300 ]; do
-    if grep -Eq 'Could not find the platformer test scene|Could not open the platformer test scene|Missing player idle sprite|Missing player animation sprite' "$gui_log"; then
+    if [ -f "$gui_log" ] && grep -Eq "$playtest_error_pattern" "$gui_log"; then
         echo "Unity could not start a valid Level1 playtest; inspect $gui_log" >&2
         echo "Playtest worktree: $worktree_path" >&2
         exit 1
     fi
-    if grep -Fq 'BuildAndPlay entered Play Mode.' "$gui_log"; then
+    if [ -f "$gui_log" ] && grep -Fq 'BuildAndPlay entered Play Mode.' "$gui_log"; then
         playmode_started=1
         break
     fi
@@ -154,6 +166,23 @@ done
 
 if [ "$playmode_started" -ne 1 ]; then
     echo "Unity did not confirm Play Mode within 300 seconds; inspect $gui_log" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
+confirmation_elapsed=0
+while [ "$confirmation_elapsed" -lt 5 ]; do
+    if [ -f "$gui_log" ] && grep -Eq "$playtest_error_pattern" "$gui_log"; then
+        echo "Unity reported an error after entering Play Mode; inspect $gui_log" >&2
+        echo "Playtest worktree: $worktree_path" >&2
+        exit 1
+    fi
+    sleep 1
+    confirmation_elapsed=$((confirmation_elapsed + 1))
+done
+
+if [ -f "$gui_log" ] && grep -Eq "$playtest_error_pattern" "$gui_log"; then
+    echo "Unity reported an error after entering Play Mode; inspect $gui_log" >&2
     echo "Playtest worktree: $worktree_path" >&2
     exit 1
 fi
