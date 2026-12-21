@@ -24,14 +24,14 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
    `Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>`
 
    Si hay archivos sensibles, ajenos o dudosos, no los prepares ni los descartes: detente y pregunta. No uses `git add -A` sin haber revisado todo el contenido que incluiría. Si falla el commit, detente y explica el error.
-3. Confirma que el worktree quedó limpio y guarda `source_sha="$(git -C "$repo_root" rev-parse HEAD)"`. Actualiza la referencia remota con `git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop` y guarda `base_sha="$(git -C "$repo_root" rev-parse origin/develop)"`. Confirma que comparten ancestro y que hay commits de origen pendientes de integrar. Si no hay ninguno, informa que no hay nada que mergear.
+3. Confirma que el worktree quedó limpio y guarda `source_sha="$(git -C "$repo_root" rev-parse HEAD)"`. Actualiza la referencia remota con `git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop` y guarda `base_sha="$(git -C "$repo_root" rev-parse origin/develop)"`. Exige que `git -C "$repo_root" merge-base --is-ancestor "$base_sha" "$source_sha"` termine correctamente; si `develop` y la rama de trabajo han divergido, detente y pide integrar la nueva base antes de revisar. Confirma que hay commits de origen pendientes de integrar; si no hay ninguno, informa que no hay nada que mergear.
 4. Resume los commits pendientes y el diff completo `origin/develop...HEAD`. No excluyas cambios por parecer secundarios: este resumen define exactamente qué significa «todo» para esta ejecución.
 5. Lanza en paralelo dos revisiones independientes y de solo lectura. Usa `code-review` y `rubber-duck`; si uno no está disponible, usa `general-purpose` para esa revisión completa. Ambos revisores deben recibir el diff completo y la intención del cambio; no dividas archivos, áreas ni subsistemas y no les pidas que editen. Espera ambos resultados. Si no puedes obtener dos revisiones completas, o cualquiera identifica un problema relevante, un bloqueo o una discrepancia que no puedas resolver con evidencia, detente antes del merge y resume los hallazgos.
 6. Crea `merge_root="$(mktemp -d "${TMPDIR:-/tmp}/swarm-and-merge.XXXXXX")"` y define `merge_worktree="$merge_root/worktree"`. Añade allí un worktree detached basado exactamente en `$base_sha` con `git -C "$repo_root" worktree add --detach "$merge_worktree" "$base_sha"`. Ejecuta allí `git -C "$merge_worktree" merge --no-ff --no-commit "$source_sha"`. Si hay conflictos, detente, no los resuelvas y deja el worktree para inspección; informa de su ruta.
-7. Valida el resultado mergeado en `$merge_worktree`. Lee `ProjectSettings/ProjectVersion.txt` desde ese worktree y resuelve `unity_bin` así:
+7. Para que la importación de Unity no modifique el candidato de merge, define `validation_worktree="$merge_root/validation"` y crea allí un worktree detached de `$source_sha` con `git -C "$repo_root" worktree add --detach "$validation_worktree" "$source_sha"`. El paso 3 exige que `$base_sha` sea ancestro de `$source_sha`, y el paso 8 confirma que el índice mergeado tiene exactamente ese árbol. Lee `ProjectSettings/ProjectVersion.txt` desde `$validation_worktree` y resuelve `unity_bin` así:
 
    ```sh
-   project_version="$(sed -n 's/^m_EditorVersion: //p' "$merge_worktree/ProjectSettings/ProjectVersion.txt")"
+   project_version="$(sed -n 's/^m_EditorVersion: //p' "$validation_worktree/ProjectSettings/ProjectVersion.txt")"
    if ! printf '%s\n' "$project_version" | grep -Eq '^[0-9]+(\.[0-9]+){2}[abfp][0-9]+$'; then
      echo "Could not parse Unity Editor version: $project_version" >&2
      exit 1
@@ -60,11 +60,11 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
      exit 1
    fi
 
-   mkdir -p "$merge_worktree/Logs"
-   compile_log="$merge_worktree/Logs/SwarmAndMergeUnityCompile.log"
+   mkdir -p "$validation_worktree/Logs"
+   compile_log="$validation_worktree/Logs/SwarmAndMergeUnityCompile.log"
    set +e
    "$unity_bin" -batchmode -nographics -quit \
-     -projectPath "$merge_worktree" \
+     -projectPath "$validation_worktree" \
      -logFile "$compile_log"
    compile_status=$?
    set -e
@@ -75,10 +75,10 @@ Invoca `/swarm-and-merge` cuando quieras integrar en `develop` los commits de la
    fi
    ```
 
-   Exige código de salida cero y ausencia en el log de `error CS...`, `Script compilation failed` o `Compilation failed`. Si Unity de esa versión no está disponible, la compilación falla o aparecen esos errores, detente. Esta validación debe usar `$merge_worktree`; `/build-and-play` prueba `origin/develop` y no la sustituye. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
+   Exige código de salida cero y ausencia en el log de `error CS...`, `Script compilation failed` o `Compilation failed`. Si Unity de esa versión no está disponible, la compilación falla o aparecen esos errores, detente y conserva ambos worktrees para inspección. La validación usa el árbol exacto que se mergeará sin permitir que Unity altere el índice candidato; `/build-and-play` prueba `origin/develop` y no la sustituye. No prepares archivos generados por Unity ni declares validaciones que no ejecutaste.
 8. Antes de confirmar, comprueba que el árbol del índice coincide exactamente con el árbol de `$source_sha`: `git -C "$merge_worktree" write-tree` debe coincidir con `git -C "$repo_root" rev-parse "$source_sha^{tree}"`. Si difieren, detente y conserva el worktree. Ejecuta `git -C "$merge_worktree" diff --cached --check`, confirma el merge desde ese worktree con el trailer indicado en el paso 2 y guarda `merge_sha="$(git -C "$merge_worktree" rev-parse HEAD)"`. Comprueba con `git -C "$merge_worktree" rev-parse "$merge_sha^1"` y `git -C "$merge_worktree" rev-parse "$merge_sha^2"` que sus padres son, respectivamente, `$base_sha` y `$source_sha`; si no, no empujes.
 9. Ejecuta `git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop` y comprueba que `origin/develop` sigue en `$base_sha`. Si cambió, no empujes: informa de la nueva referencia y detente para repetir las revisiones sobre esa base.
 10. Empuja explícitamente el SHA validado desde el worktree temporal con `git -C "$merge_worktree" push origin "$merge_sha:refs/heads/develop"`; nunca uses `HEAD` del worktree del usuario. Si el push falla, conserva el worktree temporal y comunica el error. Si funciona, actualiza `origin/develop` con el fetch del paso 9 y verifica con `git -C "$repo_root" merge-base --is-ancestor "$merge_sha" origin/develop` que el commit remoto de merge quedó publicado.
-11. Retira el worktree temporal solo si el merge se completó y el push quedó verificado, con `git -C "$repo_root" worktree remove --force "$merge_worktree"`. Si no, consérvalo y proporciona su ruta.
+11. Solo tras verificar el push, retira ambos worktrees con `git -C "$repo_root" worktree remove --force "$validation_worktree"` y `git -C "$repo_root" worktree remove --force "$merge_worktree"`, y elimina `$merge_root` si queda vacío. Si el merge o el push no se completan, conserva ambos worktrees y proporciona sus rutas.
 
 Al terminar, informa de la rama de origen, los commits integrados, el SHA del merge, las revisiones y comprobaciones realizadas, y si `origin/develop` quedó actualizado.

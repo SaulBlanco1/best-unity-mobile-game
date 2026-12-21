@@ -38,6 +38,18 @@ if [ -e "$launcher_path" ]; then
 fi
 cp "$skill_dir/BuildAndPlayLauncher.cs" "$launcher_path"
 
+player_sprites_path="$worktree_path/Assets/Platformer/Art/Resources/PlayerSprites"
+for sprite_name in \
+    GamerPlayerIdle.png \
+    GamerPlayerWalk_0.png GamerPlayerWalk_1.png GamerPlayerWalk_2.png GamerPlayerWalk_3.png \
+    GamerPlayerJump_0.png GamerPlayerJump_1.png GamerPlayerJump_2.png GamerPlayerJump_3.png; do
+    if [ ! -f "$player_sprites_path/$sprite_name" ]; then
+        echo "Required player sprite is missing: $player_sprites_path/$sprite_name" >&2
+        echo "Playtest worktree: $worktree_path" >&2
+        exit 1
+    fi
+done
+
 project_version="$(sed -n 's/^m_EditorVersion: //p' "$worktree_path/ProjectSettings/ProjectVersion.txt")"
 if ! printf '%s\n' "$project_version" | grep -Eq '^[0-9]+(\.[0-9]+){2}[abfp][0-9]+$'; then
     echo "Could not parse a safe Unity Editor version from ProjectVersion.txt: $project_version" >&2
@@ -85,7 +97,7 @@ set +e
 compile_status=$?
 set -e
 
-compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed|Could not load the player sprite|Missing player animation sprite' "$compile_log" || true)"
+compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed' "$compile_log" || true)"
 if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ]; then
     echo "Unity compilation/import failed for origin/develop ($develop_commit)." >&2
     echo "Unity exit code: $compile_status" >&2
