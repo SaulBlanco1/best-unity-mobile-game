@@ -10,7 +10,7 @@
 
 ## Recursos actuales
 
-- `CastleInteriorBackground.png`: fondo panorámico del interior gótico del castillo, 2048 × 320 píxeles; corredor de piedra tallada con arcos, ventanas estrechas, pilastras, estandartes y luz cálida de antorchas. Se reduce a una paleta de 64 colores y se amplía con vecino más próximo para conservar grupos de píxeles nítidos; cubre 64 × 10 unidades a 32 píxeles por unidad.
+- `CastleInteriorBackground.png`: fondo panorámico del interior gótico del castillo, 2048 × 320 píxeles; vista más abierta del corredor de piedra tallada, con arcos, ventanas estrechas, pilastras, estandartes y luz cálida de antorchas. Se reduce a una paleta de 64 colores para conservar grupos de píxeles nítidos; cubre 64 × 10 unidades a 32 píxeles por unidad.
 - `CastleRockTile.asset`: bloque repetible de roca, 32 × 32 píxeles.
 - `CastleRockCap.asset`: superficie repetible de plataforma, 32 × 8 píxeles.
 - `CastleLava.asset`: lava roja y naranja con reflejos brillantes, 32 × 16 píxeles.
