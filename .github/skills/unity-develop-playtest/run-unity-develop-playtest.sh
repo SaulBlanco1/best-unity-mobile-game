@@ -1,0 +1,108 @@
+#!/bin/sh
+set -eu
+
+repo_root="${1:-$(git rev-parse --show-toplevel)}"
+repo_root="$(git -C "$repo_root" rev-parse --show-toplevel)"
+skill_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+if [ ! -f "$repo_root/ProjectSettings/ProjectVersion.txt" ] || [ ! -d "$repo_root/Assets/Platformer" ]; then
+    echo "Expected the best-unity-mobile-game Unity project root; got: $repo_root" >&2
+    exit 1
+fi
+
+origin_url="$(git -C "$repo_root" remote get-url origin)"
+case "$origin_url" in
+    https://github.com/SaulBlanco1/best-unity-mobile-game|https://github.com/SaulBlanco1/best-unity-mobile-game.git|git@github.com:SaulBlanco1/best-unity-mobile-game.git|ssh://git@github.com/SaulBlanco1/best-unity-mobile-game.git)
+        ;;
+    *)
+        echo "Unexpected origin URL for the Unity develop playtest: $origin_url" >&2
+        exit 1
+        ;;
+esac
+
+git -C "$repo_root" fetch origin +refs/heads/develop:refs/remotes/origin/develop
+develop_commit="$(git -C "$repo_root" rev-parse origin/develop)"
+
+temporary_root="${TMPDIR:-/tmp}"
+worktree_path="$(mktemp -d "${temporary_root%/}/unity-develop-playtest.XXXXXX")"
+if ! git -C "$repo_root" worktree add --detach "$worktree_path" "$develop_commit"; then
+    echo "Could not create an isolated worktree for origin/develop at $worktree_path" >&2
+    exit 1
+fi
+
+launcher_path="$worktree_path/Assets/Platformer/Editor/CopilotUnityDevelopPlaytestLauncher.cs"
+if [ -e "$launcher_path" ]; then
+    echo "A playtest launcher already exists in the develop worktree: $launcher_path" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+cp "$skill_dir/CopilotUnityDevelopPlaytestLauncher.cs" "$launcher_path"
+
+project_version="$(sed -n 's/^m_EditorVersion: //p' "$worktree_path/ProjectSettings/ProjectVersion.txt")"
+if ! printf '%s\n' "$project_version" | grep -Eq '^[0-9]+(\.[0-9]+){2}[abfp][0-9]+$'; then
+    echo "Could not parse a safe Unity Editor version from ProjectVersion.txt: $project_version" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
+if [ -n "${UNITY_EDITOR:-}" ]; then
+    if [ -d "$UNITY_EDITOR" ] && [ -x "$UNITY_EDITOR/Contents/MacOS/Unity" ]; then
+        unity_app="$UNITY_EDITOR"
+        unity_bin="$UNITY_EDITOR/Contents/MacOS/Unity"
+    elif [ -x "$UNITY_EDITOR" ]; then
+        unity_bin="$UNITY_EDITOR"
+        case "$unity_bin" in
+            */Contents/MacOS/Unity) unity_app="${unity_bin%/Contents/MacOS/Unity}" ;;
+            *)
+                echo "UNITY_EDITOR must point to a Unity.app or its Contents/MacOS/Unity executable." >&2
+                exit 1
+                ;;
+        esac
+    else
+        echo "UNITY_EDITOR is not an executable Unity Editor or Unity.app: $UNITY_EDITOR" >&2
+        exit 1
+    fi
+else
+    unity_app="/Applications/Unity/Hub/Editor/$project_version/Unity.app"
+    unity_bin="$unity_app/Contents/MacOS/Unity"
+fi
+
+if [ ! -x "$unity_bin" ] || [ ! -d "$unity_app" ]; then
+    echo "Unity $project_version is not installed at $unity_app. Set UNITY_EDITOR to its Unity.app path." >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
+if ! command -v open >/dev/null 2>&1; then
+    echo "The macOS 'open' command is required to launch Unity interactively." >&2
+    exit 1
+fi
+
+mkdir -p "$worktree_path/Logs"
+compile_log="$worktree_path/Logs/CopilotDevelopCompile.log"
+set +e
+"$unity_bin" -batchmode -nographics -quit -projectPath "$worktree_path" -logFile "$compile_log"
+compile_status=$?
+set -e
+
+compile_errors="$(grep -E 'error CS[0-9]+|Script compilation failed|Compilation failed|Could not load the player sprite|Missing player animation sprite' "$compile_log" || true)"
+if [ "$compile_status" -ne 0 ] || [ -n "$compile_errors" ]; then
+    echo "Unity compilation/import failed for origin/develop ($develop_commit)." >&2
+    echo "Unity exit code: $compile_status" >&2
+    if [ -n "$compile_errors" ]; then
+        printf '%s\n' "$compile_errors" >&2
+    fi
+    echo "Full log: $compile_log" >&2
+    echo "Playtest worktree: $worktree_path" >&2
+    exit 1
+fi
+
+gui_log="$worktree_path/Logs/CopilotDevelopPlaytest.log"
+open -n -a "$unity_app" --args \
+    -projectPath "$worktree_path" \
+    -executeMethod CopilotUnityDevelopPlaytestLauncher.OpenLevelAndPlay \
+    -logFile "$gui_log"
+
+printf 'Unity opened for origin/develop at %s\n' "$develop_commit"
+printf 'Playtest worktree: %s\n' "$worktree_path"
+printf 'Compile log: %s\n' "$compile_log"
